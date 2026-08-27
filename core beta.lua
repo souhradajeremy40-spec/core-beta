@@ -1,7 +1,6 @@
 -- // ==============================================================================
--- // CORE BASKETBALL LEGENDS #1 [V4 ULTIMATE EDITION]
--- // 2S ANIMATED SPLASH + OPEN/CLOSE ANIMATIONS + HIGH-VISIBILITY UI + UNLOAD BUTTON
--- // 320MS CALIBRATED AUTO-GREEN + UNDETECTED SPEED BYPASS + MULTI-CONFIG
+-- // CORE BASKETBALL LEGENDS #1 [V4.1 CINEMATIC EDITION]
+-- // CINEMATIC BLURRED INTRO + 320MS AUTO-GREEN + UNDETECTED SPEED + UNLOAD SYSTEM
 -- // ==============================================================================
 assert(Drawing, "Host environment does not support the Drawing API.")
 
@@ -11,6 +10,7 @@ local Players = cloneref(game:GetService("Players"))
 local RunService = cloneref(game:GetService("RunService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local Workspace = cloneref(game:GetService("Workspace"))
+local Lighting = cloneref(game:GetService("Lighting"))
 local HttpService = cloneref(game:GetService("HttpService"))
 local Stats = cloneref(game:GetService("Stats"))
 local VirtualInputManager = cloneref(game:GetService("VirtualInputManager"))
@@ -22,12 +22,20 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	Camera = Workspace.CurrentCamera
 end)
 
--- // Cleanup Previous Instances
+-- // Cleanup Previous Instances & Leftover Blurs
 if shared._InternalCoreInstance then
 	pcall(function()
 		shared._InternalCoreInstance:Destroy()
 	end)
 end
+
+pcall(function()
+	for _, child in ipairs(Lighting:GetChildren()) do
+		if child.Name == "CoreSplashBlur" then
+			child:Destroy()
+		end
+	end
+end)
 
 local PERFECT_GREEN_BASE_MS = 320 -- 100% baseline = 320ms exact
 
@@ -392,6 +400,16 @@ function Engine:Destroy()
 	for _, c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
 	for _, d in ipairs(self.Drawings) do pcall(function() d.Visible = false; d:Remove() end) end
 	for _, n in ipairs(self.Notifications) do n:Destroy() end
+
+	-- Remove any persistent splash blur
+	pcall(function()
+		for _, child in ipairs(Lighting:GetChildren()) do
+			if child.Name == "CoreSplashBlur" then
+				child:Destroy()
+			end
+		end
+	end)
+
 	table.clear(self.Drawings)
 	table.clear(self.Notifications)
 	table.clear(self.Tweens)
@@ -509,7 +527,7 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 6
 	})
 	win.Components.LogoText = NewDraw("Text", {
-		Text = "CORE V4", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "CORE V4.1", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.Text, Position = basePos + Vector2.new(32, 16), Visible = false, ZIndex = 6
 	})
 	win.Components.BuildSubtitle = NewDraw("Text", {
@@ -1373,13 +1391,13 @@ end
 table.insert(Engine.Connections, RunService.Heartbeat:Connect(MovementLoop))
 
 -- // ==============================================================================
--- // 2-SECOND ANIMATED SPLASH INTRO SCREEN
+-- // 2-SECOND ANIMATED SPLASH INTRO SCREEN (WITH FROSTED BLUR BACKGROUND)
 -- // ==============================================================================
 local function ShowSplashScreen(onFinish)
 	local screenW = Camera.ViewportSize.X
 	local screenH = Camera.ViewportSize.Y
 
-	local splashW, splashH = 440, 200
+	local splashW, splashH = 460, 210
 	local splashPos = Vector2.new((screenW / 2) - (splashW / 2), (screenH / 2) - (splashH / 2))
 
 	local splashDrawings = {}
@@ -1390,6 +1408,20 @@ local function ShowSplashScreen(onFinish)
 		return d
 	end
 
+	-- Cinematic Lighting Blur Instance
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "CoreSplashBlur"
+	blur.Size = 0
+	blur.Parent = Lighting
+
+	-- Fullscreen Frosted Dark Screen Overlay
+	local screenDim = NewSplashDraw("Square", {
+		Filled = true, Color = Color3.fromRGB(0, 0, 0),
+		Position = Vector2.new(0, 0), Size = Vector2.new(screenW, screenH),
+		Transparency = 0.75, Visible = true, ZIndex = 88
+	})
+
+	-- Splash Card Frame
 	local glow = NewSplashDraw("Square", {
 		Filled = false, Thickness = 3, Color = Engine.Config.UI.Accent,
 		Position = splashPos - Vector2.new(2, 2), Size = Vector2.new(splashW + 4, splashH + 4),
@@ -1406,19 +1438,19 @@ local function ShowSplashScreen(onFinish)
 		Visible = true, ZIndex = 102
 	})
 	local title = NewSplashDraw("Text", {
-		Text = "✦  C O R E  ✦", Size = 26, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "✦  C O R E  ✦", Size = 28, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.Text, Position = splashPos + Vector2.new(splashW / 2, 28),
 		Center = true, Visible = true, ZIndex = 103
 	})
 	local subtitle = NewSplashDraw("Text", {
 		Text = "BASKETBALL LEGENDS  •  320MS CALIBRATED", Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.AccentCyan, Position = splashPos + Vector2.new(splashW / 2, 64),
+		Color = Engine.Config.UI.AccentCyan, Position = splashPos + Vector2.new(splashW / 2, 68),
 		Center = true, Visible = true, ZIndex = 103
 	})
 
-	local trackW, trackH = 340, 6
+	local trackW, trackH = 360, 6
 	local trackX = splashPos.X + (splashW / 2) - (trackW / 2)
-	local trackY = splashPos.Y + 115
+	local trackY = splashPos.Y + 120
 
 	local trackBg = NewSplashDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.CardBorder,
@@ -1431,10 +1463,15 @@ local function ShowSplashScreen(onFinish)
 		Visible = true, ZIndex = 104
 	})
 	local statusText = NewSplashDraw("Text", {
-		Text = "INITIALIZING CORE SYSTEMS...", Size = 12, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.SubText, Position = splashPos + Vector2.new(splashW / 2, 142),
+		Text = "INITIALIZING CORE SYSTEMS...", Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Color = Engine.Config.UI.SubText, Position = splashPos + Vector2.new(splashW / 2, 148),
 		Center = true, Visible = true, ZIndex = 103
 	})
+
+	-- Ramp Up Blur Smoothly
+	TweenEngine:Create(0.4, Easing.EaseOutQuad, function(t)
+		blur.Size = Lerp(0, 24, t)
+	end)
 
 	-- Animate Splash over 2.0 Seconds
 	TweenEngine:Create(2.0, Easing.EaseOutQuad, function(t)
@@ -1451,16 +1488,20 @@ local function ShowSplashScreen(onFinish)
 		end
 	end, function()
 		task.wait(0.15)
-		-- Smooth Collapse Out
-		TweenEngine:Create(0.25, Easing.EaseInQuad, function(t)
+
+		-- Smooth Blur & Splash Fade Out
+		TweenEngine:Create(0.35, Easing.EaseOutQuad, function(t)
+			blur.Size = Lerp(24, 0, t)
+			screenDim.Transparency = Lerp(0.75, 0, t)
 			local shrinkY = Lerp(splashH, 0, t)
 			bg.Size = Vector2.new(splashW, shrinkY)
 			border.Size = Vector2.new(splashW, shrinkY)
 			glow.Size = Vector2.new(splashW + 4, shrinkY + 4)
 			for _, d in ipairs(splashDrawings) do
-				if d ~= bg and d ~= border and d ~= glow then d.Visible = false end
+				if d ~= bg and d ~= border and d ~= glow and d ~= screenDim then d.Visible = false end
 			end
 		end, function()
+			pcall(function() blur:Destroy() end)
 			for _, d in ipairs(splashDrawings) do
 				pcall(function() d.Visible = false; d:Remove() end)
 			end
@@ -1471,7 +1512,7 @@ local function ShowSplashScreen(onFinish)
 end
 
 -- // ==============================================================================
--- // CONSTRUCT V4 UI INTERFACE
+-- // CONSTRUCT V4.1 UI INTERFACE
 -- // ==============================================================================
 UI:Init("CORE BASKETBALL", Vector2.new(680, 530))
 
@@ -1578,13 +1619,13 @@ SET:AddButton("Unload & Terminate Script", function()
 	end)
 end, true)
 
--- Initialize Systems with Splash
+-- Initialize Systems with Cinematic Splash Screen
 RegisterInput()
 LoadConfigProfile("Default")
 
 ShowSplashScreen(function()
 	Engine.Loaded = true
 	UI:SetVisible(true)
-	NotificationManager:Notify("CORE BASKETBALL", "V4 Ultimate Loaded (320ms)", 3, "Success")
-	print("[Core Basketball Legends #1] V4 Ultimate Edition Loaded.")
+	NotificationManager:Notify("CORE BASKETBALL", "V4.1 Cinematic Edition Loaded (320ms)", 3, "Success")
+	print("[Core Basketball Legends #1] V4.1 Cinematic Edition Loaded.")
 end)
