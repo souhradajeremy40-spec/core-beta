@@ -1,7 +1,7 @@
 -- // ==============================================================================
--- // CORE BASKETBALL LEGENDS #1 [V4.2 TACTILE 3D & ANIMATED EDITION]
--- // 3D PRESSED HOVER ENGINE + AMBIENT PARTICLE MESH + ACCORDION DROPDOWNS
--- // 320MS CALIBRATED AUTO-GREEN + UNDETECTED SPEED + FULL CONFIG PROFILE SYSTEM
+-- // CORE BASKETBALL LEGENDS #1 [V4.3 ROUNDED & ANIMATED THEME EDITION]
+-- // INTERACTIVE HOVER TABS + TAB SWITCH TRANSITIONS + 7 LIVE THEME PALETTES
+-- // ROUNDED CHASSIS + 3D DEPTH BUTTONS + 320MS AUTO-GREEN + SPEED BYPASS
 -- // ==============================================================================
 assert(Drawing, "Host environment does not support the Drawing API.")
 
@@ -40,6 +40,68 @@ end)
 
 local PERFECT_GREEN_BASE_MS = 320 -- 100% baseline = 320ms exact
 
+-- // ==============================================================================
+-- // COLOR THEME PALETTES DEFINITIONS
+-- // ==============================================================================
+local Themes = {
+	["Neon Indigo (Default)"] = {
+		Accent = Color3.fromRGB(99, 102, 241),
+		AccentLight = Color3.fromRGB(199, 210, 254),
+		AccentCyan = Color3.fromRGB(125, 211, 252),
+		CardBorder = Color3.fromRGB(36, 36, 54),
+		Border = Color3.fromRGB(55, 55, 82),
+		Highlight = Color3.fromRGB(140, 145, 255)
+	},
+	["Cyber Cyan"] = {
+		Accent = Color3.fromRGB(6, 182, 212),
+		AccentLight = Color3.fromRGB(165, 243, 252),
+		AccentCyan = Color3.fromRGB(103, 232, 249),
+		CardBorder = Color3.fromRGB(22, 45, 58),
+		Border = Color3.fromRGB(35, 78, 100),
+		Highlight = Color3.fromRGB(34, 211, 238)
+	},
+	["Crimson Red"] = {
+		Accent = Color3.fromRGB(239, 68, 68),
+		AccentLight = Color3.fromRGB(254, 202, 202),
+		AccentCyan = Color3.fromRGB(252, 165, 165),
+		CardBorder = Color3.fromRGB(55, 25, 30),
+		Border = Color3.fromRGB(90, 35, 45),
+		Highlight = Color3.fromRGB(248, 113, 113)
+	},
+	["Toxic Emerald"] = {
+		Accent = Color3.fromRGB(16, 185, 129),
+		AccentLight = Color3.fromRGB(167, 243, 208),
+		AccentCyan = Color3.fromRGB(110, 231, 183),
+		CardBorder = Color3.fromRGB(20, 48, 38),
+		Border = Color3.fromRGB(32, 85, 62),
+		Highlight = Color3.fromRGB(52, 211, 153)
+	},
+	["Royal Purple"] = {
+		Accent = Color3.fromRGB(168, 85, 247),
+		AccentLight = Color3.fromRGB(233, 213, 255),
+		AccentCyan = Color3.fromRGB(216, 180, 254),
+		CardBorder = Color3.fromRGB(48, 28, 62),
+		Border = Color3.fromRGB(80, 42, 105),
+		Highlight = Color3.fromRGB(192, 132, 252)
+	},
+	["Sunset Amber"] = {
+		Accent = Color3.fromRGB(245, 158, 11),
+		AccentLight = Color3.fromRGB(254, 243, 199),
+		AccentCyan = Color3.fromRGB(252, 211, 77),
+		CardBorder = Color3.fromRGB(52, 40, 20),
+		Border = Color3.fromRGB(90, 68, 25),
+		Highlight = Color3.fromRGB(251, 191, 36)
+	},
+	["Monochrome Stealth"] = {
+		Accent = Color3.fromRGB(220, 220, 230),
+		AccentLight = Color3.fromRGB(255, 255, 255),
+		AccentCyan = Color3.fromRGB(180, 180, 195),
+		CardBorder = Color3.fromRGB(38, 38, 42),
+		Border = Color3.fromRGB(68, 68, 76),
+		Highlight = Color3.fromRGB(240, 240, 245)
+	}
+}
+
 local Engine = {
 	Active = true,
 	Loaded = false,
@@ -49,35 +111,36 @@ local Engine = {
 	Connections = {},
 	UIElements = {},
 	ActiveConfigName = "Default",
+	ActiveThemeName = "Neon Indigo (Default)",
 	FPS = 60,
 	Ping = 0,
 	Config = {
 		AutoGreen = {
 			Enabled = true,
-			ShotPercent = 100, -- 100% = 320ms
+			ShotPercent = 100,
 		},
 		Movement = {
 			Enabled = false,
 			ToggleKey = Enum.KeyCode.V,
 			SpeedMultiplier = 2.0,
-			BypassMethod = "CFrame", -- "CFrame" or "Velocity"
+			BypassMethod = "CFrame",
 		},
 		UI = {
 			MenuKey = Enum.KeyCode.RightShift,
-			Accent = Color3.fromRGB(99, 102, 241),         -- Neon Indigo
-			AccentLight = Color3.fromRGB(199, 210, 254),    -- Soft Violet
-			AccentCyan = Color3.fromRGB(125, 211, 252),     -- High-Visibility Neon Cyan
-			Background = Color3.fromRGB(10, 10, 15),        -- Deep Obsidian
-			Sidebar = Color3.fromRGB(14, 14, 20),          -- Carbon Sidebar
-			CardBg = Color3.fromRGB(18, 18, 26),           -- Card Surface
-			CardBorder = Color3.fromRGB(36, 36, 52),       -- Card Stroke
-			Border = Color3.fromRGB(48, 48, 70),           -- Main Border
-			Text = Color3.fromRGB(255, 255, 255),          -- Crisp White
-			SubText = Color3.fromRGB(186, 198, 222),       -- Light Slate
-			Success = Color3.fromRGB(52, 211, 153),        -- Emerald Green
-			Warning = Color3.fromRGB(251, 191, 36),        -- Amber
-			Error = Color3.fromRGB(251, 113, 133),         -- Bright Coral Red
-			Shadow = Color3.fromRGB(6, 6, 9),              -- 3D Base Shadow
+			Accent = Themes["Neon Indigo (Default)"].Accent,
+			AccentLight = Themes["Neon Indigo (Default)"].AccentLight,
+			AccentCyan = Themes["Neon Indigo (Default)"].AccentCyan,
+			Background = Color3.fromRGB(10, 10, 15),
+			Sidebar = Color3.fromRGB(14, 14, 20),
+			CardBg = Color3.fromRGB(18, 18, 26),
+			CardBorder = Themes["Neon Indigo (Default)"].CardBorder,
+			Border = Themes["Neon Indigo (Default)"].Border,
+			Text = Color3.fromRGB(255, 255, 255),
+			SubText = Color3.fromRGB(186, 198, 222),
+			Success = Color3.fromRGB(52, 211, 153),
+			Warning = Color3.fromRGB(251, 191, 36),
+			Error = Color3.fromRGB(251, 113, 133),
+			Shadow = Color3.fromRGB(6, 6, 9),
 		}
 	}
 }
@@ -274,151 +337,6 @@ end
 table.insert(Engine.Connections, RunService.RenderStepped:Connect(UpdateNotificationStack))
 
 -- // ==============================================================================
--- // MULTI-CONFIG PROFILE MANAGER
--- // ==============================================================================
-local CONFIG_DIR = "CoreBasketballLegends/Configs"
-local ACTIVE_TRACKER = "CoreBasketballLegends/active.txt"
-
-local function EnsureFolders()
-	pcall(function()
-		if not isfolder("CoreBasketballLegends") then makefolder("CoreBasketballLegends") end
-		if not isfolder(CONFIG_DIR) then makefolder(CONFIG_DIR) end
-	end)
-end
-
-local function GetConfigList()
-	EnsureFolders()
-	local list = {"Default"}
-	pcall(function()
-		if listfiles then
-			for _, filePath in ipairs(listfiles(CONFIG_DIR)) do
-				local name = filePath:match("([^/\\]+)%.json$")
-				if name and name ~= "Default" then table.insert(list, name) end
-			end
-		end
-	end)
-	return list
-end
-
-local function SaveConfigProfile(profileName)
-	EnsureFolders()
-	profileName = profileName or Engine.ActiveConfigName or "Default"
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-
-	local data = {
-		AutoGreen = {
-			Enabled = Engine.Config.AutoGreen.Enabled,
-			ShotPercent = Engine.Config.AutoGreen.ShotPercent,
-		},
-		Movement = {
-			Enabled = Engine.Config.Movement.Enabled,
-			SpeedMultiplier = Engine.Config.Movement.SpeedMultiplier,
-			BypassMethod = Engine.Config.Movement.BypassMethod,
-			ToggleKeyName = Engine.Config.Movement.ToggleKey.Name,
-		}
-	}
-
-	pcall(function()
-		writefile(path, HttpService:JSONEncode(data))
-		writefile(ACTIVE_TRACKER, profileName)
-		Engine.ActiveConfigName = profileName
-		NotificationManager:Notify("Profile Stored", "'" .. profileName .. "' saved successfully.", 2.5, "Success")
-	end)
-end
-
-local function SyncUIElements()
-	for _, elem in ipairs(Engine.UIElements) do
-		if elem.Sync then pcall(elem.Sync) end
-	end
-end
-
-local function LoadConfigProfile(profileName)
-	EnsureFolders()
-	profileName = profileName or "Default"
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-
-	pcall(function()
-		if isfile(path) then
-			local raw = readfile(path)
-			local decoded = HttpService:JSONDecode(raw)
-			if decoded then
-				if decoded.AutoGreen then
-					Engine.Config.AutoGreen.Enabled = decoded.AutoGreen.Enabled
-					Engine.Config.AutoGreen.ShotPercent = decoded.AutoGreen.ShotPercent or 100
-				end
-				if decoded.Movement then
-					Engine.Config.Movement.Enabled = decoded.Movement.Enabled
-					Engine.Config.Movement.SpeedMultiplier = decoded.Movement.SpeedMultiplier or 2.0
-					Engine.Config.Movement.BypassMethod = decoded.Movement.BypassMethod or "CFrame"
-					if decoded.Movement.ToggleKeyName then
-						pcall(function()
-							Engine.Config.Movement.ToggleKey = Enum.KeyCode[decoded.Movement.ToggleKeyName]
-						end)
-					end
-				end
-				Engine.ActiveConfigName = profileName
-				writefile(ACTIVE_TRACKER, profileName)
-				SyncUIElements()
-				NotificationManager:Notify("Profile Loaded", "'" .. profileName .. "' applied.", 2.5, "Success")
-			end
-		else
-			SaveConfigProfile(profileName)
-		end
-	end)
-end
-
-local function DeleteConfigProfile(profileName)
-	EnsureFolders()
-	if not profileName or profileName == "Default" then
-		NotificationManager:Notify("Protected Profile", "Default config cannot be erased.", 2.5, "Warning")
-		return false
-	end
-
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-	local deleted = false
-	pcall(function()
-		if isfile(path) then
-			if delfile then delfile(path) deleted = true
-			elseif deletefile then deletefile(path) deleted = true end
-		end
-	end)
-
-	if deleted then
-		Engine.ActiveConfigName = "Default"
-		writefile(ACTIVE_TRACKER, "Default")
-		LoadConfigProfile("Default")
-		NotificationManager:Notify("Profile Removed", "Deleted: " .. profileName, 2.5, "Success")
-		return true
-	end
-	return false
-end
-
--- // ==============================================================================
--- // CLEAN ENGINE UNLOAD DESTRUCTOR
--- // ==============================================================================
-function Engine:Destroy()
-	self.Active = false
-	self.Loaded = false
-	for _, c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
-	for _, d in ipairs(self.Drawings) do pcall(function() d.Visible = false; d:Remove() end) end
-	for _, n in ipairs(self.Notifications) do n:Destroy() end
-
-	pcall(function()
-		for _, child in ipairs(Lighting:GetChildren()) do
-			if child.Name == "CoreSplashBlur" then
-				child:Destroy()
-			end
-		end
-	end)
-
-	table.clear(self.Drawings)
-	table.clear(self.Notifications)
-	table.clear(self.Tweens)
-	shared._InternalCoreInstance = nil
-	print("[Core Basketball Legends] Script successfully unloaded and cleaned.")
-end
-
--- // ==============================================================================
 -- // AMBIENT PARTICLE BACKGROUND MATRIX
 -- // ==============================================================================
 local BackgroundMatrix = {
@@ -471,7 +389,6 @@ function BackgroundMatrix:Update(winPos, winSize, isVisible)
 
 	local minX, maxX = 185, winSize.X - 10
 	local minY, maxY = 56, winSize.Y - 10
-	local now = os.clock()
 
 	for _, p in ipairs(self.Particles) do
 		p.RelX = p.RelX + p.VX * 0.4
@@ -510,8 +427,17 @@ function BackgroundMatrix:Update(winPos, winSize, isVisible)
 	end
 end
 
+function BackgroundMatrix:ApplyTheme(theme)
+	for i, p in ipairs(self.Particles) do
+		p.Draw.Color = (i % 2 == 0) and theme.Accent or theme.AccentCyan
+	end
+	for _, l in ipairs(self.Lines) do
+		l.Color = theme.CardBorder
+	end
+end
+
 -- // ==============================================================================
--- // ENLARGED HD GLASSMORPHIC UI FRAMEWORK (3D TACTILE HOVER ENGINE)
+-- // UI MAIN ENGINE (WITH ROUNDED PROFILE & ANIMATED TABS)
 -- // ==============================================================================
 local UI = {
 	Visible = false,
@@ -523,12 +449,65 @@ local UI = {
 	DragOffset = Vector2.new(0, 0),
 	ActiveSlider = nil,
 	SavedPosition = Vector2.new(120, 100),
+	TabGliderY = 70,
+	TabSlideOffset = 0,
 }
 
 local function IsMouseOverUI()
 	if not UI.Visible or not UI.Window then return false end
 	local m = UserInputService:GetMouseLocation()
 	return IsInBounds(m, UI.Window.Position - Vector2.new(10, 10), UI.Window.Size + Vector2.new(20, 20))
+end
+
+function UI:ApplyTheme(themeName)
+	local t = Themes[themeName]
+	if not t then return end
+
+	Engine.ActiveThemeName = themeName
+	Engine.Config.UI.Accent = t.Accent
+	Engine.Config.UI.AccentLight = t.AccentLight
+	Engine.Config.UI.AccentCyan = t.AccentCyan
+	Engine.Config.UI.CardBorder = t.CardBorder
+	Engine.Config.UI.Border = t.Border
+
+	if self.Window then
+		local c = self.Window.Components
+		c.GlowOuter.Color = t.Accent
+		c.Border.Color = t.Border
+		c.SidebarDivider.Color = t.Border
+		c.HeaderDivider.Color = t.Border
+		c.LogoBadge.Color = t.Accent
+		c.BuildSubtitle.Color = t.AccentCyan
+
+		-- Rounded corner caps
+		for _, cap in ipairs(c.CornerCaps or {}) do cap.Color = t.Border end
+		for _, glowCap in ipairs(c.GlowCornerCaps or {}) do glowCap.Color = t.Accent end
+
+		self.TabGliderPill.Color = t.Accent
+	end
+
+	BackgroundMatrix:ApplyTheme(t)
+
+	for _, tab in ipairs(self.Tabs) do
+		if tab == self.CurrentTab then
+			tab.Drawings.Icon.Color = t.Accent
+		else
+			tab.Drawings.Icon.Color = t.AccentCyan
+		end
+		for _, card in ipairs(tab.Cards) do
+			card.Drawings.Border.Color = t.CardBorder
+			card.Drawings.Title.Color = t.AccentCyan
+			for _, cap in ipairs(card.Drawings.CornerCaps or {}) do cap.Color = t.CardBorder end
+		end
+		for _, elem in ipairs(tab.Elements) do
+			if elem.ApplyTheme then elem:ApplyTheme(t) end
+		end
+		for _, dd in ipairs(tab.Dropdowns) do
+			if dd.ApplyTheme then dd:ApplyTheme(t) end
+		end
+	end
+
+	NotificationManager:Notify("Theme Applied", themeName, 2.0, "Success")
 end
 
 function UI:Reposition(newPos)
@@ -550,22 +529,43 @@ function UI:Reposition(newPos)
 	c.BuildSubtitle.Position = newPos + Vector2.new(18, 40)
 	c.Telemetry.Position = newPos + Vector2.new(self.Window.Size.X - 190, 20)
 
+	-- Update rounded corner decorations
+	local r = 8
+	local sz = self.Window.Size
+	if c.CornerCaps then
+		c.CornerCaps[1].Position = newPos + Vector2.new(r, r)
+		c.CornerCaps[2].Position = newPos + Vector2.new(sz.X - r, r)
+		c.CornerCaps[3].Position = newPos + Vector2.new(r, sz.Y - r)
+		c.CornerCaps[4].Position = newPos + Vector2.new(sz.X - r, sz.Y - r)
+
+		c.GlowCornerCaps[1].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(r, r)
+		c.GlowCornerCaps[2].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(sz.X + 4 - r, r)
+		c.GlowCornerCaps[3].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(r, sz.Y + 4 - r)
+		c.GlowCornerCaps[4].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(sz.X + 4 - r, sz.Y + 4 - r)
+	end
+
 	if self.CurrentTab then
-		local targetY = newPos.Y + 70 + (self.CurrentTab.Index - 1) * 44
-		self.TabGlider.Position = Vector2.new(newPos.X + 12, targetY)
-		self.TabGliderPill.Position = Vector2.new(newPos.X + 12, targetY)
+		self.TabGlider.Position = Vector2.new(newPos.X + 12, newPos.Y + self.TabGliderY)
+		self.TabGliderPill.Position = Vector2.new(newPos.X + 12, newPos.Y + self.TabGliderY)
+		self.TabGliderCapT.Position = Vector2.new(newPos.X + 14, newPos.Y + self.TabGliderY + 2)
+		self.TabGliderCapB.Position = Vector2.new(newPos.X + 14, newPos.Y + self.TabGliderY + 36)
 	end
 
 	for _, tab in ipairs(self.Tabs) do
 		local tabY = 70 + (tab.Index - 1) * 44
-		tab.Drawings.Icon.Position = newPos + Vector2.new(24, tabY + 10)
-		tab.Drawings.Text.Position = newPos + Vector2.new(46, tabY + 9)
+		local hoverX = tab.HoverShift or 0
+		tab.Drawings.HoverPill.Position = newPos + Vector2.new(12 + hoverX, tabY)
+		tab.Drawings.Icon.Position = newPos + Vector2.new(24 + hoverX, tabY + 10)
+		tab.Drawings.Text.Position = newPos + Vector2.new(46 + hoverX, tabY + 9)
 
-		for _, card in ipairs(tab.Cards) do card:UpdatePos(newPos) end
+		local slideX = (tab == self.CurrentTab) and self.TabSlideOffset or 0
+		local contentPos = newPos + Vector2.new(slideX, 0)
+
+		for _, card in ipairs(tab.Cards) do card:UpdatePos(contentPos) end
 		for _, elem in ipairs(tab.Elements) do
-			if elem.UpdatePos then elem:UpdatePos(newPos) end
+			if elem.UpdatePos then elem:UpdatePos(contentPos) end
 		end
-		for _, dd in ipairs(tab.Dropdowns) do dd:UpdatePos(newPos) end
+		for _, dd in ipairs(tab.Dropdowns) do dd:UpdatePos(contentPos) end
 	end
 end
 
@@ -591,6 +591,24 @@ function UI:Init(title, size)
 		Position = basePos, Size = win.Size, Visible = false, ZIndex = 2
 	})
 
+	-- Rounded Corner Rings
+	win.Components.CornerCaps = {}
+	win.Components.GlowCornerCaps = {}
+	local r = 8
+	for i = 1, 4 do
+		local cap = NewDraw("Circle", {
+			Filled = false, Thickness = 1, Radius = r, Color = Engine.Config.UI.Border,
+			Position = basePos, Visible = false, ZIndex = 3
+		})
+		table.insert(win.Components.CornerCaps, cap)
+
+		local glowCap = NewDraw("Circle", {
+			Filled = false, Thickness = 2, Radius = r + 1, Color = Engine.Config.UI.Accent,
+			Position = basePos, Visible = false, ZIndex = 1
+		})
+		table.insert(win.Components.GlowCornerCaps, glowCap)
+	end
+
 	local sideW = 180
 	win.Components.Sidebar = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.Sidebar,
@@ -614,17 +632,18 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 5
 	})
 
+	-- Rounded Logo Pill Badge
 	win.Components.LogoBadge = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.Accent,
 		Position = basePos + Vector2.new(18, 16), Size = Vector2.new(6, 22),
 		Visible = false, ZIndex = 6
 	})
 	win.Components.LogoText = NewDraw("Text", {
-		Text = "CORE V4.2", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "CORE V4.3", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.Text, Position = basePos + Vector2.new(32, 16), Visible = false, ZIndex = 6
 	})
 	win.Components.BuildSubtitle = NewDraw("Text", {
-		Text = "BASKETBALL LEGENDS 3D", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "BASKETBALL LEGENDS • HD 3D", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.AccentCyan, Position = basePos + Vector2.new(18, 40), Visible = false, ZIndex = 6
 	})
 
@@ -634,6 +653,7 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 6
 	})
 
+	-- Rounded Pill Tab Glider
 	self.TabGlider = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.CardBg,
 		Position = basePos + Vector2.new(12, 70), Size = Vector2.new(sideW - 24, 38),
@@ -643,6 +663,14 @@ function UI:Init(title, size)
 		Filled = true, Color = Engine.Config.UI.Accent,
 		Position = basePos + Vector2.new(12, 70), Size = Vector2.new(4, 38),
 		Visible = false, ZIndex = 6
+	})
+	self.TabGliderCapT = NewDraw("Circle", {
+		Filled = true, Radius = 2, Color = Engine.Config.UI.Accent,
+		Position = basePos + Vector2.new(14, 72), Visible = false, ZIndex = 7
+	})
+	self.TabGliderCapB = NewDraw("Circle", {
+		Filled = true, Radius = 2, Color = Engine.Config.UI.Accent,
+		Position = basePos + Vector2.new(14, 106), Visible = false, ZIndex = 7
 	})
 
 	self.Window = win
@@ -659,12 +687,20 @@ function UI:CreateTab(name, iconTag)
 		Dropdowns = {},
 		Cards = {},
 		YOffset = 70,
+		HoverShift = 0,
+		IsHovered = false,
 		Drawings = {}
 	}
 
 	local tabY = 70 + (tab.Index - 1) * 44
 	local base = self.SavedPosition
 
+	-- Hover Glow Backdrop
+	tab.Drawings.HoverPill = NewDraw("Square", {
+		Filled = true, Color = Color3.fromRGB(24, 24, 36),
+		Transparency = 0, Position = base + Vector2.new(12, tabY), Size = Vector2.new(156, 38),
+		Visible = false, ZIndex = 4
+	})
 	tab.Drawings.Icon = NewDraw("Text", {
 		Text = tab.IconTag, Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.AccentCyan, Position = base + Vector2.new(24, tabY + 10), Visible = false, ZIndex = 7
@@ -675,25 +711,45 @@ function UI:CreateTab(name, iconTag)
 	})
 
 	function tab:Show()
-		for _, t in ipairs(UI.Tabs) do t:Hide() end
+		if UI.CurrentTab == tab then return end
+		local oldTab = UI.CurrentTab
+		if oldTab then oldTab:Hide() end
+
 		UI.CurrentTab = tab
-
 		local baseWin = UI.Window.Position
-		local targetY = baseWin.Y + 70 + (tab.Index - 1) * 44
-		local startY = UI.TabGlider.Position.Y
+		local targetY = 70 + (tab.Index - 1) * 44
+		local startY = UI.TabGliderY
 
-		TweenEngine:Create(0.22, Easing.EaseOutCubic, function(t)
-			local newY = Lerp(startY, targetY, t)
-			UI.TabGlider.Position = Vector2.new(baseWin.X + 12, newY)
-			UI.TabGliderPill.Position = Vector2.new(baseWin.X + 12, newY)
+		-- Elastic Spring Tab Glider Glide
+		TweenEngine:Create(0.26, Easing.EaseOutBack, function(t)
+			UI.TabGliderY = Lerp(startY, targetY, t)
+			local curY = baseWin.Y + UI.TabGliderY
+			UI.TabGlider.Position = Vector2.new(baseWin.X + 12, curY)
+			UI.TabGliderPill.Position = Vector2.new(baseWin.X + 12, curY)
+			UI.TabGliderCapT.Position = Vector2.new(baseWin.X + 14, curY + 2)
+			UI.TabGliderCapB.Position = Vector2.new(baseWin.X + 14, curY + 36)
 		end)
 
 		tab.Drawings.Text.Color = Engine.Config.UI.Text
 		tab.Drawings.Icon.Color = Engine.Config.UI.Accent
+
+		-- Smooth Content Slide-in Transition
 		if UI.Visible then
 			for _, elem in ipairs(tab.Elements) do elem:SetVisible(true) end
 			for _, dd in ipairs(tab.Dropdowns) do dd:SetVisible(true) end
 			for _, card in ipairs(tab.Cards) do card:SetVisible(true) end
+
+			local startOffset = 30
+			TweenEngine:Create(0.28, Easing.EaseOutCubic, function(t)
+				UI.TabSlideOffset = Lerp(startOffset, 0, t)
+				local contentPos = UI.Window.Position + Vector2.new(UI.TabSlideOffset, 0)
+				for _, card in ipairs(tab.Cards) do card:UpdatePos(contentPos) end
+				for _, elem in ipairs(tab.Elements) do if elem.UpdatePos then elem:UpdatePos(contentPos) end end
+				for _, dd in ipairs(tab.Dropdowns) do dd:UpdatePos(contentPos) end
+			end, function()
+				UI.TabSlideOffset = 0
+				UI:Reposition(UI.Window.Position)
+			end)
 		end
 	end
 
@@ -703,6 +759,29 @@ function UI:CreateTab(name, iconTag)
 		for _, elem in ipairs(tab.Elements) do elem:SetVisible(false) end
 		for _, dd in ipairs(tab.Dropdowns) do dd.Open = false; dd.AnimProgress = 0; dd:SetVisible(false) end
 		for _, card in ipairs(tab.Cards) do card:SetVisible(false) end
+	end
+
+	function tab:StepHover(m)
+		if not UI.Visible or UI.IsAnimating then return end
+		local baseWin = UI.Window.Position
+		local tpos = baseWin + Vector2.new(12, 70 + (tab.Index - 1) * 44)
+		local hovered = IsInBounds(m, tpos, Vector2.new(156, 40))
+
+		if hovered ~= self.IsHovered then
+			self.IsHovered = hovered
+			local targetShift = (hovered and UI.CurrentTab ~= tab) and 5 or 0
+			local targetAlpha = hovered and 0.4 or 0
+			local startShift = self.HoverShift
+			local startAlpha = tab.Drawings.HoverPill.Transparency
+
+			TweenEngine:Create(0.18, Easing.EaseOutQuad, function(t)
+				self.HoverShift = Lerp(startShift, targetShift, t)
+				tab.Drawings.HoverPill.Transparency = Lerp(startAlpha, targetAlpha, t)
+				tab.Drawings.HoverPill.Position = baseWin + Vector2.new(12 + self.HoverShift, 70 + (tab.Index - 1) * 44)
+				tab.Drawings.Icon.Position = baseWin + Vector2.new(24 + self.HoverShift, 70 + (tab.Index - 1) * 44 + 10)
+				tab.Drawings.Text.Position = baseWin + Vector2.new(46 + self.HoverShift, 70 + (tab.Index - 1) * 44 + 9)
+			end)
+		end
 	end
 
 	function tab:AddCard(title, height)
@@ -730,6 +809,18 @@ function UI:CreateTab(name, iconTag)
 			Size = Vector2.new(cardW, cardH), Position = card.Drawings.Bg.Position,
 			Visible = false, ZIndex = 5
 		})
+
+		-- Rounded Corner Accents for Cards
+		card.Drawings.CornerCaps = {}
+		local cr = 6
+		for i = 1, 4 do
+			local ccap = NewDraw("Circle", {
+				Filled = false, Thickness = 1, Radius = cr, Color = Engine.Config.UI.CardBorder,
+				Position = card.Drawings.Bg.Position, Visible = false, ZIndex = 5
+			})
+			table.insert(card.Drawings.CornerCaps, ccap)
+		end
+
 		card.Drawings.Title = NewDraw("Text", {
 			Text = string.upper(title), Size = 12, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.AccentCyan, Position = card.Drawings.Bg.Position + Vector2.new(14, -20),
@@ -737,13 +828,28 @@ function UI:CreateTab(name, iconTag)
 		})
 
 		function card:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
+			for _, d in pairs(self.Drawings) do
+				if type(d) == "table" then
+					for _, sub in ipairs(d) do sub.Visible = v and UI.Visible end
+				else
+					d.Visible = v and UI.Visible
+				end
+			end
 		end
+
 		function card:UpdatePos(b)
 			card.Drawings.Shadow.Position = b + Vector2.new(cardX, y + 4)
 			card.Drawings.Bg.Position = b + Vector2.new(cardX, y)
 			card.Drawings.Border.Position = card.Drawings.Bg.Position
 			card.Drawings.Title.Position = card.Drawings.Bg.Position + Vector2.new(14, -20)
+
+			if card.Drawings.CornerCaps then
+				local cp = card.Drawings.Bg.Position
+				card.Drawings.CornerCaps[1].Position = cp + Vector2.new(cr, cr)
+				card.Drawings.CornerCaps[2].Position = cp + Vector2.new(cardW - cr, cr)
+				card.Drawings.CornerCaps[3].Position = cp + Vector2.new(cr, cardH - cr)
+				card.Drawings.CornerCaps[4].Position = cp + Vector2.new(cardW - cr, cardH - cr)
+			end
 		end
 
 		table.insert(tab.Cards, card)
@@ -802,14 +908,13 @@ function UI:CreateTab(name, iconTag)
 	end
 
 	-- // ==========================================
-	-- // 3D TACTILE BUTTONS (PRESSED-IN DEPTH ENGINE)
+	-- // 3D TACTILE BUTTONS
 	-- // ==========================================
 	function tab:AddButton(label, callback, isDestructive)
 		local elem = {
 			Drawings = {},
 			IsHovered = false,
 			IsPressed = false,
-			HoverAlpha = 0,
 			BaseCol = isDestructive and Color3.fromRGB(48, 18, 24) or Engine.Config.UI.CardBorder,
 			HoverCol = isDestructive and Color3.fromRGB(68, 22, 30) or Color3.fromRGB(48, 48, 70),
 			BorderCol = isDestructive and Color3.fromRGB(140, 32, 46) or Engine.Config.UI.Border,
@@ -824,13 +929,11 @@ function UI:CreateTab(name, iconTag)
 		local btnH = 30
 		local textCol = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Text
 
-		-- Base Drop Lip / Deep 3D Shadow Plate
 		elem.Drawings.BasePlate = NewDraw("Square", {
 			Filled = true, Color = isDestructive and Color3.fromRGB(24, 8, 12) or Engine.Config.UI.Shadow,
 			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y + elem.DepthOffset),
 			Visible = false, ZIndex = 5
 		})
-		-- Beveled Button Cap (Shifts down on hover / press)
 		elem.Drawings.Bg = NewDraw("Square", {
 			Filled = true, Color = elem.BaseCol,
 			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y),
@@ -867,6 +970,18 @@ function UI:CreateTab(name, iconTag)
 			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
 		end
 
+		function elem:ApplyTheme(theme)
+			if not isDestructive then
+				self.BaseCol = theme.CardBorder
+				self.BorderCol = theme.Border
+				elem.Drawings.Border.Color = theme.Border
+				elem.Drawings.TopHighlight.Color = theme.AccentCyan
+				if not self.IsHovered and not self.IsPressed then
+					elem.Drawings.Bg.Color = theme.CardBorder
+				end
+			end
+		end
+
 		function elem:StepHover(m)
 			if not UI.Visible or UI.IsAnimating then return end
 			local p = elem.Drawings.BasePlate.Position
@@ -897,7 +1012,6 @@ function UI:CreateTab(name, iconTag)
 
 		function elem:Click()
 			self.IsPressed = true
-			-- Bottom-out physically into chassis
 			local pressY = UI.Window.Position.Y + y + elem.DepthOffset
 			elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, pressY)
 			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
@@ -948,7 +1062,6 @@ function UI:CreateTab(name, iconTag)
 			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
 		})
-		-- 3D Track Recess
 		elem.Drawings.TrackShadow = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.Shadow,
 			Size = Vector2.new(pillW, pillH), Position = baseWin + Vector2.new(pillX, y + 2), Visible = false, ZIndex = 5
@@ -965,7 +1078,6 @@ function UI:CreateTab(name, iconTag)
 			Filled = false, Thickness = 2, Radius = 8, Color = Engine.Config.UI.AccentCyan,
 			Position = elem.Drawings.PillBg.Position + Vector2.new(pillW / 2, pillH / 2), Visible = false, ZIndex = 9
 		})
-		-- 3D Raised Knob
 		elem.Drawings.KnobShadow = NewDraw("Circle", {
 			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
 			Position = elem.Drawings.PillBg.Position + Vector2.new(default and 32 or 11, 12), Visible = false, ZIndex = 7
@@ -988,6 +1100,16 @@ function UI:CreateTab(name, iconTag)
 			local kx = Lerp(11, 32, self.KnobAlpha)
 			elem.Drawings.KnobShadow.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 12)
 			elem.Drawings.Knob.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 11)
+		end
+
+		function elem:ApplyTheme(theme)
+			elem.Drawings.PillBorder.Color = theme.Border
+			elem.Drawings.Pulse.Color = theme.AccentCyan
+			if self.Value then
+				elem.Drawings.PillBg.Color = theme.Accent
+			else
+				elem.Drawings.PillBg.Color = theme.CardBorder
+			end
 		end
 
 		function elem:StepHover(m)
@@ -1048,7 +1170,7 @@ function UI:CreateTab(name, iconTag)
 	end
 
 	-- // ==========================================
-	-- // 3D SLIDERS (INT & FLOAT)
+	-- // 3D SLIDERS
 	-- // ==========================================
 	function tab:AddSlider(label, min, max, default, suffix, callback)
 		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false, IsHovered = false}
@@ -1068,7 +1190,6 @@ function UI:CreateTab(name, iconTag)
 			Text = tostring(default) .. (suffix or ""), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.AccentCyan, Position = baseWin + Vector2.new(sliderX - 55, y), Visible = false, ZIndex = 6
 		})
-		-- Recessed Slider Track 3D
 		elem.Drawings.BarShadow = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.Shadow,
 			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 7), Visible = false, ZIndex = 5
@@ -1106,6 +1227,12 @@ function UI:CreateTab(name, iconTag)
 			elem.Drawings.BarFill.Size = Vector2.new(sliderW * cur, 8)
 			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 5)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
+		end
+
+		function elem:ApplyTheme(theme)
+			elem.Drawings.ValueBadge.Color = theme.AccentCyan
+			elem.Drawings.BarBg.Color = theme.CardBorder
+			elem.Drawings.BarFill.Color = theme.Accent
 		end
 
 		function elem:SetValue(newVal)
@@ -1202,6 +1329,12 @@ function UI:CreateTab(name, iconTag)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
 		end
 
+		function elem:ApplyTheme(theme)
+			elem.Drawings.ValueBadge.Color = theme.AccentCyan
+			elem.Drawings.BarBg.Color = theme.CardBorder
+			elem.Drawings.BarFill.Color = theme.Accent
+		end
+
 		function elem:SetValue(newVal)
 			self.Value = tonumber(string.format(fmt, math.clamp(newVal, min, max)))
 			local norm = math.clamp((self.Value - min) / (max - min), 0, 1)
@@ -1239,7 +1372,7 @@ function UI:CreateTab(name, iconTag)
 	end
 
 	-- // ==========================================
-	-- // ANIMATED ACCORDION 3D DROPDOWNS
+	-- // ACCORDION 3D DROPDOWNS
 	-- // ==========================================
 	function tab:AddDropdown(label, list, default, callback)
 		local dd = {
@@ -1263,7 +1396,6 @@ function UI:CreateTab(name, iconTag)
 			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
 		})
-		-- 3D Drop Lip Base
 		dd.Drawings.BasePlate = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.Shadow,
 			Size = Vector2.new(ddWidth, 28), Position = baseWin + Vector2.new(ddX, y), Visible = false, ZIndex = 5
@@ -1326,6 +1458,19 @@ function UI:CreateTab(name, iconTag)
 		end
 
 		dd:RebuildOptions(list)
+
+		function dd:ApplyTheme(theme)
+			dd.Drawings.Bg.Color = theme.CardBorder
+			dd.Drawings.Border.Color = theme.Border
+			dd.Drawings.TopHighlight.Color = theme.AccentCyan
+			dd.Drawings.Arrow.Color = theme.AccentCyan
+			for _, opt in ipairs(self.Options) do
+				opt.Border.Color = theme.Border
+				if opt.Value == self.Value then
+					opt.Text.Color = theme.AccentCyan
+				end
+			end
+		end
 
 		function dd:SetVisible(v)
 			dd.Drawings.Text.Visible = v and UI.Visible
@@ -1453,7 +1598,11 @@ function UI:CreateTab(name, iconTag)
 	end
 
 	table.insert(self.Tabs, tab)
-	if #self.Tabs == 1 then tab:Show() end
+	if #self.Tabs == 1 then
+		UI.CurrentTab = tab
+		tab.Drawings.Text.Color = Engine.Config.UI.Text
+		tab.Drawings.Icon.Color = Engine.Config.UI.Accent
+	end
 	return tab
 end
 
@@ -1472,11 +1621,20 @@ function UI:SetVisible(state)
 		local startPos = targetPos - Vector2.new(0, 35)
 		self:Reposition(startPos)
 
-		for _, c in pairs(self.Window.Components) do c.Visible = true end
+		for _, c in pairs(self.Window.Components) do
+			if type(c) == "table" then
+				for _, sub in ipairs(c) do sub.Visible = true end
+			else
+				c.Visible = true
+			end
+		end
 		self.TabGlider.Visible = true
 		self.TabGliderPill.Visible = true
+		self.TabGliderCapT.Visible = true
+		self.TabGliderCapB.Visible = true
 
 		for _, tab in ipairs(self.Tabs) do
+			tab.Drawings.HoverPill.Visible = true
 			tab.Drawings.Text.Visible = true
 			tab.Drawings.Icon.Visible = true
 		end
@@ -1504,11 +1662,20 @@ function UI:SetVisible(state)
 			self:Reposition(curPos)
 		end, function()
 			self.Visible = false
-			for _, c in pairs(self.Window.Components) do c.Visible = false end
+			for _, c in pairs(self.Window.Components) do
+				if type(c) == "table" then
+					for _, sub in ipairs(c) do sub.Visible = false end
+				else
+					c.Visible = false
+				end
+			end
 			self.TabGlider.Visible = false
 			self.TabGliderPill.Visible = false
+			self.TabGliderCapT.Visible = false
+			self.TabGliderCapB.Visible = false
 
 			for _, tab in ipairs(self.Tabs) do
+				tab.Drawings.HoverPill.Visible = false
 				tab.Drawings.Text.Visible = false
 				tab.Drawings.Icon.Visible = false
 			end
@@ -1525,7 +1692,7 @@ function UI:SetVisible(state)
 	end
 end
 
--- Ambient Background + Hover Dispatcher Loop
+-- Render and Hover Dispatcher Loop
 table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
 	if UI.Window then
 		BackgroundMatrix:Update(UI.Window.Position, UI.Window.Size, UI.Visible)
@@ -1534,16 +1701,171 @@ table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	if UI.Visible and UI.CurrentTab and not UI.IsAnimating then
+	if UI.Visible and not UI.IsAnimating then
 		local m = UserInputService:GetMouseLocation()
-		for _, elem in ipairs(UI.CurrentTab.Elements) do
-			if elem.StepHover then elem:StepHover(m) end
+		for _, tab in ipairs(UI.Tabs) do
+			if tab.StepHover then tab:StepHover(m) end
 		end
-		for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
-			if dd.StepHover then dd:StepHover(m) end
+
+		if UI.CurrentTab then
+			for _, elem in ipairs(UI.CurrentTab.Elements) do
+				if elem.StepHover then elem:StepHover(m) end
+			end
+			for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
+				if dd.StepHover then dd:StepHover(m) end
+			end
 		end
 	end
 end))
+
+-- // ==============================================================================
+-- // MULTI-CONFIG PROFILE MANAGER
+-- // ==============================================================================
+local CONFIG_DIR = "CoreBasketballLegends/Configs"
+local ACTIVE_TRACKER = "CoreBasketballLegends/active.txt"
+
+local function EnsureFolders()
+	pcall(function()
+		if not isfolder("CoreBasketballLegends") then makefolder("CoreBasketballLegends") end
+		if not isfolder(CONFIG_DIR) then makefolder(CONFIG_DIR) end
+	end)
+end
+
+local function GetConfigList()
+	EnsureFolders()
+	local list = {"Default"}
+	pcall(function()
+		if listfiles then
+			for _, filePath in ipairs(listfiles(CONFIG_DIR)) do
+				local name = filePath:match("([^/\\]+)%.json$")
+				if name and name ~= "Default" then table.insert(list, name) end
+			end
+		end
+	end)
+	return list
+end
+
+local function SaveConfigProfile(profileName)
+	EnsureFolders()
+	profileName = profileName or Engine.ActiveConfigName or "Default"
+	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
+
+	local data = {
+		Theme = Engine.ActiveThemeName,
+		AutoGreen = {
+			Enabled = Engine.Config.AutoGreen.Enabled,
+			ShotPercent = Engine.Config.AutoGreen.ShotPercent,
+		},
+		Movement = {
+			Enabled = Engine.Config.Movement.Enabled,
+			SpeedMultiplier = Engine.Config.Movement.SpeedMultiplier,
+			BypassMethod = Engine.Config.Movement.BypassMethod,
+			ToggleKeyName = Engine.Config.Movement.ToggleKey.Name,
+		}
+	}
+
+	pcall(function()
+		writefile(path, HttpService:JSONEncode(data))
+		writefile(ACTIVE_TRACKER, profileName)
+		Engine.ActiveConfigName = profileName
+		NotificationManager:Notify("Profile Stored", "'" .. profileName .. "' saved successfully.", 2.5, "Success")
+	end)
+end
+
+local function SyncUIElements()
+	for _, elem in ipairs(Engine.UIElements) do
+		if elem.Sync then pcall(elem.Sync) end
+	end
+end
+
+local function LoadConfigProfile(profileName)
+	EnsureFolders()
+	profileName = profileName or "Default"
+	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
+
+	pcall(function()
+		if isfile(path) then
+			local raw = readfile(path)
+			local decoded = HttpService:JSONDecode(raw)
+			if decoded then
+				if decoded.Theme and Themes[decoded.Theme] then
+					UI:ApplyTheme(decoded.Theme)
+				end
+				if decoded.AutoGreen then
+					Engine.Config.AutoGreen.Enabled = decoded.AutoGreen.Enabled
+					Engine.Config.AutoGreen.ShotPercent = decoded.AutoGreen.ShotPercent or 100
+				end
+				if decoded.Movement then
+					Engine.Config.Movement.Enabled = decoded.Movement.Enabled
+					Engine.Config.Movement.SpeedMultiplier = decoded.Movement.SpeedMultiplier or 2.0
+					Engine.Config.Movement.BypassMethod = decoded.Movement.BypassMethod or "CFrame"
+					if decoded.Movement.ToggleKeyName then
+						pcall(function()
+							Engine.Config.Movement.ToggleKey = Enum.KeyCode[decoded.Movement.ToggleKeyName]
+						end)
+					end
+				end
+				Engine.ActiveConfigName = profileName
+				writefile(ACTIVE_TRACKER, profileName)
+				SyncUIElements()
+				NotificationManager:Notify("Profile Loaded", "'" .. profileName .. "' applied.", 2.5, "Success")
+			end
+		else
+			SaveConfigProfile(profileName)
+		end
+	end)
+end
+
+local function DeleteConfigProfile(profileName)
+	EnsureFolders()
+	if not profileName or profileName == "Default" then
+		NotificationManager:Notify("Protected Profile", "Default config cannot be erased.", 2.5, "Warning")
+		return false
+	end
+
+	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
+	local deleted = false
+	pcall(function()
+		if isfile(path) then
+			if delfile then delfile(path) deleted = true
+			elseif deletefile then deletefile(path) deleted = true end
+		end
+	end)
+
+	if deleted then
+		Engine.ActiveConfigName = "Default"
+		writefile(ACTIVE_TRACKER, "Default")
+		LoadConfigProfile("Default")
+		NotificationManager:Notify("Profile Removed", "Deleted: " .. profileName, 2.5, "Success")
+		return true
+	end
+	return false
+end
+
+-- // ==============================================================================
+-- // CLEAN ENGINE UNLOAD DESTRUCTOR
+-- // ==============================================================================
+function Engine:Destroy()
+	self.Active = false
+	self.Loaded = false
+	for _, c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
+	for _, d in ipairs(self.Drawings) do pcall(function() d.Visible = false; d:Remove() end) end
+	for _, n in ipairs(self.Notifications) do n:Destroy() end
+
+	pcall(function()
+		for _, child in ipairs(Lighting:GetChildren()) do
+			if child.Name == "CoreSplashBlur" then
+				child:Destroy()
+			end
+		end
+	end)
+
+	table.clear(self.Drawings)
+	table.clear(self.Notifications)
+	table.clear(self.Tweens)
+	shared._InternalCoreInstance = nil
+	print("[Core Basketball Legends] Script successfully unloaded and cleaned.")
+end
 
 -- // ==============================================================================
 -- // UI INPUT & DRAGGING PIPELINE
@@ -1705,7 +2027,7 @@ table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
 end))
 
 -- // ==============================================================================
--- // UNDETECTED MOVEMENT BYPASS (COLLISION-SAFE RAYCASTING)
+-- // UNDETECTED MOVEMENT BYPASS
 -- // ==============================================================================
 local function MovementLoop(dt)
 	if not Engine.Config.Movement.Enabled then return end
@@ -1750,7 +2072,7 @@ end
 table.insert(Engine.Connections, RunService.Heartbeat:Connect(MovementLoop))
 
 -- // ==============================================================================
--- // 2-SECOND ANIMATED SPLASH INTRO SCREEN (WITH FROSTED BLUR BACKGROUND)
+-- // 2-SECOND ANIMATED SPLASH INTRO SCREEN
 -- // ==============================================================================
 local function ShowSplashScreen(onFinish)
 	local screenW = Camera.ViewportSize.X
@@ -1865,7 +2187,7 @@ local function ShowSplashScreen(onFinish)
 end
 
 -- // ==============================================================================
--- // CONSTRUCT V4.2 UI INTERFACE
+-- // CONSTRUCT V4.3 UI INTERFACE
 -- // ==============================================================================
 UI:Init("CORE BASKETBALL", Vector2.new(680, 530))
 
@@ -1960,7 +2282,25 @@ CFG:AddButton("Create 'Legit' Preset (92% Shot | 1.4x Speed)", function()
 end)
 
 -- ==================== TAB 4: SETTINGS ====================
-SET:AddCard("Interface Configuration", 120)
+SET:AddCard("Theme Customization", 100)
+local themeList = {
+	"Neon Indigo (Default)",
+	"Cyber Cyan",
+	"Crimson Red",
+	"Toxic Emerald",
+	"Royal Purple",
+	"Sunset Amber",
+	"Monochrome Stealth"
+}
+
+local themeDropdown = SET:AddDropdown("Theme Palette", themeList, Engine.ActiveThemeName, function(v)
+	UI:ApplyTheme(v)
+end)
+themeDropdown.Sync = function()
+	themeDropdown:SetValue(Engine.ActiveThemeName)
+end
+
+SET:AddCard("System Administration", 120)
 SET:AddToggle("UI Visible (Press " .. tostring(Engine.Config.UI.MenuKey.Name) .. ")", UI.Visible, function(v)
 	UI:SetVisible(v)
 end)
@@ -1972,13 +2312,13 @@ SET:AddButton("Unload & Terminate Script", function()
 	end)
 end, true)
 
--- Initialize Systems with Cinematic Splash Screen
+-- Initialize Systems
 RegisterInput()
 LoadConfigProfile("Default")
 
 ShowSplashScreen(function()
 	Engine.Loaded = true
 	UI:SetVisible(true)
-	NotificationManager:Notify("CORE BASKETBALL", "V4.2 3D Tactile Edition Loaded (320ms)", 3, "Success")
-	print("[Core Basketball Legends #1] V4.2 3D Tactile Edition Loaded.")
+	NotificationManager:Notify("CORE BASKETBALL", "V4.3 Rounded 3D Edition Loaded", 3, "Success")
+	print("[Core Basketball Legends #1] V4.3 Loaded Successfully.")
 end)
