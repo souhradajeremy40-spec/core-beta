@@ -1,7 +1,7 @@
 -- // ==============================================================================
--- // CORE BASKETBALL LEGENDS #1 [V4.3 ROUNDED & ANIMATED THEME EDITION]
--- // INTERACTIVE HOVER TABS + TAB SWITCH TRANSITIONS + 7 LIVE THEME PALETTES
--- // ROUNDED CHASSIS + 3D DEPTH BUTTONS + 320MS AUTO-GREEN + SPEED BYPASS
+-- // CORE BASKETBALL LEGENDS #1 [V4.4 ROUNDED CAPSULE & AUTO SHIFTLOCK EDITION]
+-- // CAPSULE-ROUNDED TOGGLES + AUTO/RAPID SHIFTLOCK + SPEED INTERVAL PULSE
+-- // 7 LIVE THEMES + 3D DEPTH BUTTONS + 320MS AUTO-GREEN + BYPASS ENGINE
 -- // ==============================================================================
 assert(Drawing, "Host environment does not support the Drawing API.")
 
@@ -123,7 +123,14 @@ local Engine = {
 			Enabled = false,
 			ToggleKey = Enum.KeyCode.V,
 			SpeedMultiplier = 2.0,
+			Interval = 0.02, -- Delay between velocity applications (in seconds)
 			BypassMethod = "CFrame",
+		},
+		ShiftLock = {
+			Enabled = false,
+			Mode = "Continuous", -- "Continuous", "Rapid Pulse", "Jitter Dribble"
+			Interval = 0.05,     -- in seconds
+			JitterAngle = 25,    -- degrees
 		},
 		UI = {
 			MenuKey = Enum.KeyCode.RightShift,
@@ -479,11 +486,12 @@ function UI:ApplyTheme(themeName)
 		c.LogoBadge.Color = t.Accent
 		c.BuildSubtitle.Color = t.AccentCyan
 
-		-- Rounded corner caps
 		for _, cap in ipairs(c.CornerCaps or {}) do cap.Color = t.Border end
 		for _, glowCap in ipairs(c.GlowCornerCaps or {}) do glowCap.Color = t.Accent end
 
 		self.TabGliderPill.Color = t.Accent
+		self.TabGliderCapT.Color = t.Accent
+		self.TabGliderCapB.Color = t.Accent
 	end
 
 	BackgroundMatrix:ApplyTheme(t)
@@ -529,7 +537,6 @@ function UI:Reposition(newPos)
 	c.BuildSubtitle.Position = newPos + Vector2.new(18, 40)
 	c.Telemetry.Position = newPos + Vector2.new(self.Window.Size.X - 190, 20)
 
-	-- Update rounded corner decorations
 	local r = 8
 	local sz = self.Window.Size
 	if c.CornerCaps then
@@ -573,7 +580,7 @@ function UI:Init(title, size)
 	local basePos = self.SavedPosition
 	local win = {
 		Position = basePos,
-		Size = size or Vector2.new(680, 530),
+		Size = size or Vector2.new(680, 540),
 		Components = {}
 	}
 
@@ -591,7 +598,6 @@ function UI:Init(title, size)
 		Position = basePos, Size = win.Size, Visible = false, ZIndex = 2
 	})
 
-	-- Rounded Corner Rings
 	win.Components.CornerCaps = {}
 	win.Components.GlowCornerCaps = {}
 	local r = 8
@@ -632,18 +638,17 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 5
 	})
 
-	-- Rounded Logo Pill Badge
 	win.Components.LogoBadge = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.Accent,
 		Position = basePos + Vector2.new(18, 16), Size = Vector2.new(6, 22),
 		Visible = false, ZIndex = 6
 	})
 	win.Components.LogoText = NewDraw("Text", {
-		Text = "CORE V4.3", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "CORE V4.4", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.Text, Position = basePos + Vector2.new(32, 16), Visible = false, ZIndex = 6
 	})
 	win.Components.BuildSubtitle = NewDraw("Text", {
-		Text = "BASKETBALL LEGENDS • HD 3D", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "BASKETBALL LEGENDS • PRO EDITION", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.AccentCyan, Position = basePos + Vector2.new(18, 40), Visible = false, ZIndex = 6
 	})
 
@@ -653,7 +658,6 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 6
 	})
 
-	-- Rounded Pill Tab Glider
 	self.TabGlider = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.CardBg,
 		Position = basePos + Vector2.new(12, 70), Size = Vector2.new(sideW - 24, 38),
@@ -695,7 +699,6 @@ function UI:CreateTab(name, iconTag)
 	local tabY = 70 + (tab.Index - 1) * 44
 	local base = self.SavedPosition
 
-	-- Hover Glow Backdrop
 	tab.Drawings.HoverPill = NewDraw("Square", {
 		Filled = true, Color = Color3.fromRGB(24, 24, 36),
 		Transparency = 0, Position = base + Vector2.new(12, tabY), Size = Vector2.new(156, 38),
@@ -720,7 +723,6 @@ function UI:CreateTab(name, iconTag)
 		local targetY = 70 + (tab.Index - 1) * 44
 		local startY = UI.TabGliderY
 
-		-- Elastic Spring Tab Glider Glide
 		TweenEngine:Create(0.26, Easing.EaseOutBack, function(t)
 			UI.TabGliderY = Lerp(startY, targetY, t)
 			local curY = baseWin.Y + UI.TabGliderY
@@ -733,7 +735,6 @@ function UI:CreateTab(name, iconTag)
 		tab.Drawings.Text.Color = Engine.Config.UI.Text
 		tab.Drawings.Icon.Color = Engine.Config.UI.Accent
 
-		-- Smooth Content Slide-in Transition
 		if UI.Visible then
 			for _, elem in ipairs(tab.Elements) do elem:SetVisible(true) end
 			for _, dd in ipairs(tab.Dropdowns) do dd:SetVisible(true) end
@@ -810,7 +811,6 @@ function UI:CreateTab(name, iconTag)
 			Visible = false, ZIndex = 5
 		})
 
-		-- Rounded Corner Accents for Cards
 		card.Drawings.CornerCaps = {}
 		local cr = 6
 		for i = 1, 4 do
@@ -907,8 +907,203 @@ function UI:CreateTab(name, iconTag)
 		return elem
 	end
 
+	-- // =======================================================
+	-- // CAPSULE-ROUNDED 3D TOGGLES (CIRCULAR PILL CAPS)
+	-- // =======================================================
+	function tab:AddToggle(label, default, callback)
+		local elem = {
+			Value = default,
+			KnobAlpha = default and 1 or 0,
+			IsHovered = false,
+			Drawings = {}
+		}
+		local baseWin = UI.SavedPosition
+		local y = tab.YOffset
+		tab.YOffset = tab.YOffset + 40
+
+		local ctrlX = 200
+		local pillW, pillH = 44, 22
+		local pillR = pillH / 2
+		local pillX = UI.Window.Size.X - 20 - pillW
+		local midW = pillW - pillH
+
+		elem.Drawings.Text = NewDraw("Text", {
+			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
+		})
+
+		-- Capsule 3D Recessed Shadow
+		elem.Drawings.ShadowL = NewDraw("Circle", {
+			Filled = true, Radius = pillR, Color = Engine.Config.UI.Shadow,
+			Position = baseWin + Vector2.new(pillX + pillR, y + pillR + 2), Visible = false, ZIndex = 4
+		})
+		elem.Drawings.ShadowR = NewDraw("Circle", {
+			Filled = true, Radius = pillR, Color = Engine.Config.UI.Shadow,
+			Position = baseWin + Vector2.new(pillX + pillW - pillR, y + pillR + 2), Visible = false, ZIndex = 4
+		})
+		elem.Drawings.ShadowMid = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(midW, pillH), Position = baseWin + Vector2.new(pillX + pillR, y + 2), Visible = false, ZIndex = 4
+		})
+
+		-- Capsule Fill Body (Left Cap, Mid Box, Right Cap)
+		local initCol = default and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder
+		elem.Drawings.PillCapL = NewDraw("Circle", {
+			Filled = true, Radius = pillR, Color = initCol,
+			Position = baseWin + Vector2.new(pillX + pillR, y + pillR), Visible = false, ZIndex = 5
+		})
+		elem.Drawings.PillCapR = NewDraw("Circle", {
+			Filled = true, Radius = pillR, Color = initCol,
+			Position = baseWin + Vector2.new(pillX + pillW - pillR, y + pillR), Visible = false, ZIndex = 5
+		})
+		elem.Drawings.PillMid = NewDraw("Square", {
+			Filled = true, Color = initCol,
+			Size = Vector2.new(midW, pillH), Position = baseWin + Vector2.new(pillX + pillR, y), Visible = false, ZIndex = 5
+		})
+
+		-- Rounded Capsule Border Lines
+		elem.Drawings.BorderL = NewDraw("Circle", {
+			Filled = false, Thickness = 1, Radius = pillR, Color = Engine.Config.UI.Border,
+			Position = elem.Drawings.PillCapL.Position, Visible = false, ZIndex = 6
+		})
+		elem.Drawings.BorderR = NewDraw("Circle", {
+			Filled = false, Thickness = 1, Radius = pillR, Color = Engine.Config.UI.Border,
+			Position = elem.Drawings.PillCapR.Position, Visible = false, ZIndex = 6
+		})
+		elem.Drawings.BorderTop = NewDraw("Line", {
+			Thickness = 1, Color = Engine.Config.UI.Border,
+			From = baseWin + Vector2.new(pillX + pillR, y), To = baseWin + Vector2.new(pillX + pillW - pillR, y),
+			Visible = false, ZIndex = 6
+		})
+		elem.Drawings.BorderBot = NewDraw("Line", {
+			Thickness = 1, Color = Engine.Config.UI.Border,
+			From = baseWin + Vector2.new(pillX + pillR, y + pillH), To = baseWin + Vector2.new(pillX + pillW - pillR, y + pillH),
+			Visible = false, ZIndex = 6
+		})
+
+		-- Tactile 3D Knob & Pulse
+		elem.Drawings.Pulse = NewDraw("Circle", {
+			Filled = false, Thickness = 2, Radius = 8, Color = Engine.Config.UI.AccentCyan,
+			Position = baseWin + Vector2.new(pillX + pillW / 2, y + pillH / 2), Visible = false, ZIndex = 9
+		})
+		elem.Drawings.KnobShadow = NewDraw("Circle", {
+			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
+			Position = baseWin + Vector2.new(pillX + (default and 33 or 11), y + 12), Visible = false, ZIndex = 7
+		})
+		elem.Drawings.Knob = NewDraw("Circle", {
+			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
+			Position = baseWin + Vector2.new(pillX + (default and 33 or 11), y + 11), Visible = false, ZIndex = 8
+		})
+
+		function elem:SetVisible(v)
+			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
+			self.Drawings.Pulse.Visible = false
+		end
+
+		function elem:UpdatePos(b)
+			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
+			local px, py = b.X + pillX, b.Y + y
+
+			elem.Drawings.ShadowL.Position = Vector2.new(px + pillR, py + pillR + 2)
+			elem.Drawings.ShadowR.Position = Vector2.new(px + pillW - pillR, py + pillR + 2)
+			elem.Drawings.ShadowMid.Position = Vector2.new(px + pillR, py + 2)
+
+			elem.Drawings.PillCapL.Position = Vector2.new(px + pillR, py + pillR)
+			elem.Drawings.PillCapR.Position = Vector2.new(px + pillW - pillR, py + pillR)
+			elem.Drawings.PillMid.Position = Vector2.new(px + pillR, py)
+
+			elem.Drawings.BorderL.Position = elem.Drawings.PillCapL.Position
+			elem.Drawings.BorderR.Position = elem.Drawings.PillCapR.Position
+			elem.Drawings.BorderTop.From = Vector2.new(px + pillR, py)
+			elem.Drawings.BorderTop.To = Vector2.new(px + pillW - pillR, py)
+			elem.Drawings.BorderBot.From = Vector2.new(px + pillR, py + pillH)
+			elem.Drawings.BorderBot.To = Vector2.new(px + pillW - pillR, py + pillH)
+
+			local kx = Lerp(11, 33, self.KnobAlpha)
+			elem.Drawings.KnobShadow.Position = Vector2.new(px + kx, py + 12)
+			elem.Drawings.Knob.Position = Vector2.new(px + kx, py + 11)
+		end
+
+		function elem:ApplyTheme(theme)
+			local col = self.Value and theme.Accent or theme.CardBorder
+			elem.Drawings.PillCapL.Color = col
+			elem.Drawings.PillCapR.Color = col
+			elem.Drawings.PillMid.Color = col
+			elem.Drawings.BorderL.Color = theme.Border
+			elem.Drawings.BorderR.Color = theme.Border
+			elem.Drawings.BorderTop.Color = theme.Border
+			elem.Drawings.BorderBot.Color = theme.Border
+			elem.Drawings.Pulse.Color = theme.AccentCyan
+		end
+
+		function elem:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = Vector2.new(UI.Window.Position.X + pillX, UI.Window.Position.Y + y)
+			local s = Vector2.new(pillW, pillH)
+			local hovered = IsInBounds(m, p, s)
+			if hovered ~= self.IsHovered then
+				self.IsHovered = hovered
+				local borderCol = hovered and Engine.Config.UI.AccentCyan or Engine.Config.UI.Border
+				elem.Drawings.BorderL.Color = borderCol
+				elem.Drawings.BorderR.Color = borderCol
+				elem.Drawings.BorderTop.Color = borderCol
+				elem.Drawings.BorderBot.Color = borderCol
+			end
+		end
+
+		function elem:AnimateToggle(targetState)
+			self.Value = targetState
+			local startAlpha = self.KnobAlpha
+			local endAlpha = targetState and 1 or 0
+			local startColor = elem.Drawings.PillMid.Color
+			local targetColor = targetState and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder
+
+			local px, py = UI.Window.Position.X + pillX, UI.Window.Position.Y + y
+			elem.Drawings.Pulse.Position = Vector2.new(px + pillW / 2, py + pillH / 2)
+			elem.Drawings.Pulse.Radius = 8
+			elem.Drawings.Pulse.Visible = UI.Visible
+
+			TweenEngine:Create(0.3, Easing.EaseOutQuad, function(t)
+				elem.Drawings.Pulse.Radius = Lerp(8, 28, t)
+				if t >= 0.95 then elem.Drawings.Pulse.Visible = false end
+			end)
+
+			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
+				self.KnobAlpha = Lerp(startAlpha, endAlpha, t)
+				local kx = Lerp(11, 33, self.KnobAlpha)
+				local curCol = ColorLerp(startColor, targetColor, t)
+
+				elem.Drawings.KnobShadow.Position = Vector2.new(px + kx, py + 12)
+				elem.Drawings.Knob.Position = Vector2.new(px + kx, py + 11)
+				elem.Drawings.PillCapL.Color = curCol
+				elem.Drawings.PillCapR.Color = curCol
+				elem.Drawings.PillMid.Color = curCol
+			end)
+		end
+
+		function elem:SetState(val, triggerCallback)
+			if self.Value == val then return end
+			self:AnimateToggle(val)
+			if triggerCallback then callback(self.Value) end
+		end
+
+		function elem:Click()
+			self:SetState(not self.Value, true)
+			NotificationManager:Notify(label, self.Value and "Active" or "Disabled", 2, self.Value and "Success" or "Warning")
+		end
+
+		elem.Sync = function() end
+		elem.Bounds = function()
+			return Vector2.new(UI.Window.Position.X + pillX - 4, UI.Window.Position.Y + y - 4), Vector2.new(pillW + 8, pillH + 8)
+		end
+
+		table.insert(tab.Elements, elem)
+		table.insert(Engine.UIElements, elem)
+		return elem
+	end
+
 	-- // ==========================================
-	-- // 3D TACTILE BUTTONS
+	-- // 3D BUTTONS
 	-- // ==========================================
 	function tab:AddButton(label, callback, isDestructive)
 		local elem = {
@@ -1037,135 +1232,6 @@ function UI:CreateTab(name, iconTag)
 
 		elem.Bounds = function() return elem.Drawings.BasePlate.Position - Vector2.new(0, elem.DepthOffset), elem.Drawings.BasePlate.Size + Vector2.new(0, elem.DepthOffset) end
 		table.insert(tab.Elements, elem)
-		return elem
-	end
-
-	-- // ==========================================
-	-- // 3D TACTILE TOGGLES
-	-- // ==========================================
-	function tab:AddToggle(label, default, callback)
-		local elem = {
-			Value = default,
-			KnobAlpha = default and 1 or 0,
-			IsHovered = false,
-			Drawings = {}
-		}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 40
-
-		local ctrlX = 200
-		local pillW, pillH = 44, 22
-		local pillX = UI.Window.Size.X - 20 - pillW
-
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.TrackShadow = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(pillW, pillH), Position = baseWin + Vector2.new(pillX, y + 2), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.PillBg = NewDraw("Square", {
-			Filled = true, Color = default and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder,
-			Size = Vector2.new(pillW, pillH), Position = baseWin + Vector2.new(pillX, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.PillBorder = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-			Size = Vector2.new(pillW, pillH), Position = elem.Drawings.PillBg.Position, Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Pulse = NewDraw("Circle", {
-			Filled = false, Thickness = 2, Radius = 8, Color = Engine.Config.UI.AccentCyan,
-			Position = elem.Drawings.PillBg.Position + Vector2.new(pillW / 2, pillH / 2), Visible = false, ZIndex = 9
-		})
-		elem.Drawings.KnobShadow = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
-			Position = elem.Drawings.PillBg.Position + Vector2.new(default and 32 or 11, 12), Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Knob = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
-			Position = elem.Drawings.PillBg.Position + Vector2.new(default and 32 or 11, 11), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-			self.Drawings.Pulse.Visible = false
-		end
-
-		function elem:UpdatePos(b)
-			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
-			elem.Drawings.TrackShadow.Position = b + Vector2.new(pillX, y + 2)
-			elem.Drawings.PillBg.Position = b + Vector2.new(pillX, y)
-			elem.Drawings.PillBorder.Position = elem.Drawings.PillBg.Position
-			local kx = Lerp(11, 32, self.KnobAlpha)
-			elem.Drawings.KnobShadow.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 12)
-			elem.Drawings.Knob.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 11)
-		end
-
-		function elem:ApplyTheme(theme)
-			elem.Drawings.PillBorder.Color = theme.Border
-			elem.Drawings.Pulse.Color = theme.AccentCyan
-			if self.Value then
-				elem.Drawings.PillBg.Color = theme.Accent
-			else
-				elem.Drawings.PillBg.Color = theme.CardBorder
-			end
-		end
-
-		function elem:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = elem.Drawings.PillBg.Position
-			local s = elem.Drawings.PillBg.Size
-			local hovered = IsInBounds(m, p, s)
-			if hovered ~= self.IsHovered then
-				self.IsHovered = hovered
-				elem.Drawings.PillBorder.Color = hovered and Engine.Config.UI.AccentCyan or Engine.Config.UI.Border
-			end
-		end
-
-		function elem:AnimateToggle(targetState)
-			self.Value = targetState
-			local startAlpha = self.KnobAlpha
-			local endAlpha = targetState and 1 or 0
-			local startColor = elem.Drawings.PillBg.Color
-			local targetColor = targetState and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder
-
-			elem.Drawings.Pulse.Position = elem.Drawings.PillBg.Position + Vector2.new(pillW / 2, pillH / 2)
-			elem.Drawings.Pulse.Radius = 8
-			elem.Drawings.Pulse.Visible = UI.Visible
-
-			TweenEngine:Create(0.3, Easing.EaseOutQuad, function(t)
-				elem.Drawings.Pulse.Radius = Lerp(8, 28, t)
-				if t >= 0.95 then elem.Drawings.Pulse.Visible = false end
-			end)
-
-			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
-				self.KnobAlpha = Lerp(startAlpha, endAlpha, t)
-				local kx = Lerp(11, 32, self.KnobAlpha)
-				elem.Drawings.KnobShadow.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 12)
-				elem.Drawings.Knob.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 11)
-				elem.Drawings.PillBg.Color = ColorLerp(startColor, targetColor, t)
-			end)
-		end
-
-		function elem:SetState(val, triggerCallback)
-			if self.Value == val then return end
-			self:AnimateToggle(val)
-			if triggerCallback then callback(self.Value) end
-		end
-
-		function elem:Click()
-			self:SetState(not self.Value, true)
-			NotificationManager:Notify(label, self.Value and "Active" or "Disabled", 2, self.Value and "Success" or "Warning")
-		end
-
-		elem.Sync = function() end
-		elem.Bounds = function()
-			return elem.Drawings.PillBg.Position - Vector2.new(4, 4), elem.Drawings.PillBg.Size + Vector2.new(8, 8)
-		end
-
-		table.insert(tab.Elements, elem)
-		table.insert(Engine.UIElements, elem)
 		return elem
 	end
 
@@ -1607,7 +1673,7 @@ function UI:CreateTab(name, iconTag)
 end
 
 -- // ==============================================================================
--- // ANIMATED MENU OPEN & CLOSE (SMOOTH SPRING POP)
+-- // ANIMATED MENU OPEN & CLOSE
 -- // ==============================================================================
 function UI:SetVisible(state)
 	if self.IsAnimating then return end
@@ -1759,8 +1825,15 @@ local function SaveConfigProfile(profileName)
 		Movement = {
 			Enabled = Engine.Config.Movement.Enabled,
 			SpeedMultiplier = Engine.Config.Movement.SpeedMultiplier,
+			Interval = Engine.Config.Movement.Interval,
 			BypassMethod = Engine.Config.Movement.BypassMethod,
 			ToggleKeyName = Engine.Config.Movement.ToggleKey.Name,
+		},
+		ShiftLock = {
+			Enabled = Engine.Config.ShiftLock.Enabled,
+			Mode = Engine.Config.ShiftLock.Mode,
+			Interval = Engine.Config.ShiftLock.Interval,
+			JitterAngle = Engine.Config.ShiftLock.JitterAngle,
 		}
 	}
 
@@ -1798,6 +1871,7 @@ local function LoadConfigProfile(profileName)
 				if decoded.Movement then
 					Engine.Config.Movement.Enabled = decoded.Movement.Enabled
 					Engine.Config.Movement.SpeedMultiplier = decoded.Movement.SpeedMultiplier or 2.0
+					Engine.Config.Movement.Interval = decoded.Movement.Interval or 0.02
 					Engine.Config.Movement.BypassMethod = decoded.Movement.BypassMethod or "CFrame"
 					if decoded.Movement.ToggleKeyName then
 						pcall(function()
@@ -1805,6 +1879,13 @@ local function LoadConfigProfile(profileName)
 						end)
 					end
 				end
+				if decoded.ShiftLock then
+					Engine.Config.ShiftLock.Enabled = decoded.ShiftLock.Enabled or false
+					Engine.Config.ShiftLock.Mode = decoded.ShiftLock.Mode or "Continuous"
+					Engine.Config.ShiftLock.Interval = decoded.ShiftLock.Interval or 0.05
+					Engine.Config.ShiftLock.JitterAngle = decoded.ShiftLock.JitterAngle or 25
+				end
+
 				Engine.ActiveConfigName = profileName
 				writefile(ACTIVE_TRACKER, profileName)
 				SyncUIElements()
@@ -2027,10 +2108,70 @@ table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
 end))
 
 -- // ==============================================================================
--- // UNDETECTED MOVEMENT BYPASS
+-- // RAPID AUTO SHIFT-LOCK & JITTER-DRIBBLE ENGINE
 -- // ==============================================================================
+local ShiftLockState = {
+	LastTick = 0,
+	JitterToggle = false,
+}
+
+local function ShiftLockLoop()
+	if not Engine.Config.ShiftLock.Enabled then return end
+
+	pcall(function()
+		local char = LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+		if char and root and hum and (hum.Health > 0) then
+			local now = os.clock()
+			local camLook = Camera.CFrame.LookVector
+			local flatLook = Vector3.new(camLook.X, 0, camLook.Z).Unit
+
+			if Engine.Config.ShiftLock.Mode == "Continuous" then
+				hum.AutoRotate = false
+				root.CFrame = CFrame.new(root.Position, root.Position + flatLook)
+
+			elseif Engine.Config.ShiftLock.Mode == "Rapid Pulse" then
+				if (now - ShiftLockState.LastTick) >= Engine.Config.ShiftLock.Interval then
+					ShiftLockState.LastTick = now
+					ShiftLockState.JitterToggle = not ShiftLockState.JitterToggle
+					hum.AutoRotate = not ShiftLockState.JitterToggle
+					if ShiftLockState.JitterToggle then
+						root.CFrame = CFrame.new(root.Position, root.Position + flatLook)
+					end
+				end
+
+			elseif Engine.Config.ShiftLock.Mode == "Jitter Dribble" then
+				if (now - ShiftLockState.LastTick) >= Engine.Config.ShiftLock.Interval then
+					ShiftLockState.LastTick = now
+					ShiftLockState.JitterToggle = not ShiftLockState.JitterToggle
+					local angleOffset = math.rad(ShiftLockState.JitterToggle and Engine.Config.ShiftLock.JitterAngle or -Engine.Config.ShiftLock.JitterAngle)
+					local jitterLook = (CFrame.Angles(0, angleOffset, 0) * CFrame.new(Vector3.zero, flatLook)).LookVector
+
+					hum.AutoRotate = false
+					root.CFrame = CFrame.new(root.Position, root.Position + jitterLook)
+				end
+			end
+		end
+	end)
+end
+
+table.insert(Engine.Connections, RunService.RenderStepped:Connect(ShiftLockLoop))
+
+-- // ==============================================================================
+-- // UNDETECTED MOVEMENT BYPASS (WITH STEPPING INTERVAL)
+-- // ==============================================================================
+local MovementState = {
+	LastTick = 0
+}
+
 local function MovementLoop(dt)
 	if not Engine.Config.Movement.Enabled then return end
+
+	local now = os.clock()
+	if (now - MovementState.LastTick) < Engine.Config.Movement.Interval then return end
+	MovementState.LastTick = now
 
 	pcall(function()
 		local char = LocalPlayer.Character
@@ -2187,12 +2328,13 @@ local function ShowSplashScreen(onFinish)
 end
 
 -- // ==============================================================================
--- // CONSTRUCT V4.3 UI INTERFACE
+-- // CONSTRUCT V4.4 UI INTERFACE
 -- // ==============================================================================
-UI:Init("CORE BASKETBALL", Vector2.new(680, 530))
+UI:Init("CORE BASKETBALL", Vector2.new(680, 540))
 
 local GREEN = UI:CreateTab("Auto Green", "⚡")
 local MOVE = UI:CreateTab("Movement", "🏃")
+local LOCK = UI:CreateTab("Shift-Lock", "🎯")
 local CFG = UI:CreateTab("Profiles", "💾")
 local SET = UI:CreateTab("Settings", "⚙")
 
@@ -2215,7 +2357,7 @@ end
 GREEN:AddTip("hold down E dont let go", false)
 
 -- ==================== TAB 2: MOVEMENT ====================
-MOVE:AddCard("Anti-Cheat Bypass Controls", 175)
+MOVE:AddCard("Anti-Cheat Bypass Controls", 215)
 local speedToggle = MOVE:AddToggle("Undetected Speed Bypass", Engine.Config.Movement.Enabled, function(v)
 	Engine.Config.Movement.Enabled = v
 end)
@@ -2241,6 +2383,13 @@ speedSlider.Sync = function()
 	speedSlider:SetValue(Engine.Config.Movement.SpeedMultiplier)
 end
 
+local intervalSlider = MOVE:AddSliderFloat("Speed Step Interval", 0.00, 0.20, Engine.Config.Movement.Interval, 2, "s", function(v)
+	Engine.Config.Movement.Interval = v
+end)
+intervalSlider.Sync = function()
+	intervalSlider:SetValue(Engine.Config.Movement.Interval)
+end
+
 local bypassDropdown = MOVE:AddDropdown("Vector Pipeline", {"CFrame", "Velocity"}, Engine.Config.Movement.BypassMethod, function(v)
 	Engine.Config.Movement.BypassMethod = v
 end)
@@ -2250,7 +2399,39 @@ end
 
 MOVE:AddTip("carefull when using speed dont do to much unless rage cheating", true)
 
--- ==================== TAB 3: PROFILES ====================
+-- ==================== TAB 3: AUTO SHIFT-LOCK ====================
+LOCK:AddCard("Auto Shift-Lock & Jitter-Dribble", 175)
+local lockToggle = LOCK:AddToggle("Enable Auto Shift-Lock", Engine.Config.ShiftLock.Enabled, function(v)
+	Engine.Config.ShiftLock.Enabled = v
+end)
+lockToggle.Sync = function()
+	lockToggle:SetState(Engine.Config.ShiftLock.Enabled, false)
+end
+
+local modeDropdown = LOCK:AddDropdown("Lock Mode", {"Continuous", "Rapid Pulse", "Jitter Dribble"}, Engine.Config.ShiftLock.Mode, function(v)
+	Engine.Config.ShiftLock.Mode = v
+end)
+modeDropdown.Sync = function()
+	modeDropdown:SetValue(Engine.Config.ShiftLock.Mode)
+end
+
+local lockIntervalSlider = LOCK:AddSliderFloat("Pulse / Jitter Delay", 0.01, 0.25, Engine.Config.ShiftLock.Interval, 2, "s", function(v)
+	Engine.Config.ShiftLock.Interval = v
+end)
+lockIntervalSlider.Sync = function()
+	lockIntervalSlider:SetValue(Engine.Config.ShiftLock.Interval)
+end
+
+local jitterAngleSlider = LOCK:AddSlider("Jitter Deviation Angle", 5, 60, Engine.Config.ShiftLock.JitterAngle, "°", function(v)
+	Engine.Config.ShiftLock.JitterAngle = v
+end)
+jitterAngleSlider.Sync = function()
+	jitterAngleSlider:SetValue(Engine.Config.ShiftLock.JitterAngle)
+end
+
+LOCK:AddTip("rapid pulse & jitter evade defender ankle breaks", false)
+
+-- ==================== TAB 4: PROFILES ====================
 CFG:AddCard("Config Profile System", 215)
 local cfgDropdown
 cfgDropdown = CFG:AddDropdown("Selected Profile", GetConfigList(), Engine.ActiveConfigName, function(v)
@@ -2276,12 +2457,13 @@ end)
 CFG:AddButton("Create 'Legit' Preset (92% Shot | 1.4x Speed)", function()
 	Engine.Config.AutoGreen.ShotPercent = 92
 	Engine.Config.Movement.SpeedMultiplier = 1.4
+	Engine.Config.Movement.Interval = 0.04
 	SaveConfigProfile("Legit")
 	cfgDropdown:RebuildOptions(GetConfigList())
 	SyncUIElements()
 end)
 
--- ==================== TAB 4: SETTINGS ====================
+-- ==================== TAB 5: SETTINGS ====================
 SET:AddCard("Theme Customization", 100)
 local themeList = {
 	"Neon Indigo (Default)",
@@ -2319,6 +2501,6 @@ LoadConfigProfile("Default")
 ShowSplashScreen(function()
 	Engine.Loaded = true
 	UI:SetVisible(true)
-	NotificationManager:Notify("CORE BASKETBALL", "V4.3 Rounded 3D Edition Loaded", 3, "Success")
-	print("[Core Basketball Legends #1] V4.3 Loaded Successfully.")
+	NotificationManager:Notify("CORE BASKETBALL", "V4.4 Capsule & ShiftLock Loaded", 3, "Success")
+	print("[Core Basketball Legends #1] V4.4 Loaded Successfully.")
 end)
