@@ -1,6 +1,7 @@
 -- // ==============================================================================
--- // CORE BASKETBALL LEGENDS #1 [V4.1 CINEMATIC EDITION]
--- // CINEMATIC BLURRED INTRO + 320MS AUTO-GREEN + UNDETECTED SPEED + UNLOAD SYSTEM
+-- // CORE BASKETBALL LEGENDS #1 [V4.2 TACTILE 3D & ANIMATED EDITION]
+-- // 3D PRESSED HOVER ENGINE + AMBIENT PARTICLE MESH + ACCORDION DROPDOWNS
+-- // 320MS CALIBRATED AUTO-GREEN + UNDETECTED SPEED + FULL CONFIG PROFILE SYSTEM
 -- // ==============================================================================
 assert(Drawing, "Host environment does not support the Drawing API.")
 
@@ -64,18 +65,19 @@ local Engine = {
 		UI = {
 			MenuKey = Enum.KeyCode.RightShift,
 			Accent = Color3.fromRGB(99, 102, 241),         -- Neon Indigo
-			AccentLight = Color3.fromRGB(199, 210, 254),    -- High-Visibility Soft Violet
+			AccentLight = Color3.fromRGB(199, 210, 254),    -- Soft Violet
 			AccentCyan = Color3.fromRGB(125, 211, 252),     -- High-Visibility Neon Cyan
 			Background = Color3.fromRGB(10, 10, 15),        -- Deep Obsidian
-			Sidebar = Color3.fromRGB(15, 15, 22),          -- Carbon Sidebar
+			Sidebar = Color3.fromRGB(14, 14, 20),          -- Carbon Sidebar
 			CardBg = Color3.fromRGB(18, 18, 26),           -- Card Surface
-			CardBorder = Color3.fromRGB(38, 38, 56),       -- Card Stroke
-			Border = Color3.fromRGB(50, 50, 75),           -- Main Border
+			CardBorder = Color3.fromRGB(36, 36, 52),       -- Card Stroke
+			Border = Color3.fromRGB(48, 48, 70),           -- Main Border
 			Text = Color3.fromRGB(255, 255, 255),          -- Crisp White
-			SubText = Color3.fromRGB(186, 198, 222),       -- High-Contrast Light Slate
+			SubText = Color3.fromRGB(186, 198, 222),       -- Light Slate
 			Success = Color3.fromRGB(52, 211, 153),        -- Emerald Green
 			Warning = Color3.fromRGB(251, 191, 36),        -- Amber
 			Error = Color3.fromRGB(251, 113, 133),         -- Bright Coral Red
+			Shadow = Color3.fromRGB(6, 6, 9),              -- 3D Base Shadow
 		}
 	}
 }
@@ -401,7 +403,6 @@ function Engine:Destroy()
 	for _, d in ipairs(self.Drawings) do pcall(function() d.Visible = false; d:Remove() end) end
 	for _, n in ipairs(self.Notifications) do n:Destroy() end
 
-	-- Remove any persistent splash blur
 	pcall(function()
 		for _, child in ipairs(Lighting:GetChildren()) do
 			if child.Name == "CoreSplashBlur" then
@@ -418,7 +419,99 @@ function Engine:Destroy()
 end
 
 -- // ==============================================================================
--- // ENLARGED HD GLASSMORPHIC UI FRAMEWORK (WITH ANIMATED OPEN / CLOSE)
+-- // AMBIENT PARTICLE BACKGROUND MATRIX
+-- // ==============================================================================
+local BackgroundMatrix = {
+	Particles = {},
+	Lines = {},
+	Count = 14,
+	LineCount = 8
+}
+
+function BackgroundMatrix:Init()
+	for i = 1, self.Count do
+		local p = {
+			Draw = NewDraw("Circle", {
+				Filled = true,
+				Radius = (i % 3 == 0) and 2.5 or 1.5,
+				Color = (i % 2 == 0) and Engine.Config.UI.Accent or Engine.Config.UI.AccentCyan,
+				Transparency = 0.45,
+				Visible = false,
+				ZIndex = 3
+			}),
+			RelX = math.random(190, 660),
+			RelY = math.random(60, 510),
+			VX = (math.random(-15, 15) / 10),
+			VY = (math.random(-15, 15) / 10),
+			Pulse = math.random() * math.pi
+		}
+		if p.VX == 0 then p.VX = 0.8 end
+		if p.VY == 0 then p.VY = 0.8 end
+		table.insert(self.Particles, p)
+	end
+
+	for i = 1, self.LineCount do
+		local l = NewDraw("Line", {
+			Thickness = 1,
+			Color = Engine.Config.UI.CardBorder,
+			Transparency = 0.25,
+			Visible = false,
+			ZIndex = 3
+		})
+		table.insert(self.Lines, l)
+	end
+end
+
+function BackgroundMatrix:Update(winPos, winSize, isVisible)
+	if not isVisible then
+		for _, p in ipairs(self.Particles) do p.Draw.Visible = false end
+		for _, l in ipairs(self.Lines) do l.Visible = false end
+		return
+	end
+
+	local minX, maxX = 185, winSize.X - 10
+	local minY, maxY = 56, winSize.Y - 10
+	local now = os.clock()
+
+	for _, p in ipairs(self.Particles) do
+		p.RelX = p.RelX + p.VX * 0.4
+		p.RelY = p.RelY + p.VY * 0.4
+		p.Pulse = p.Pulse + 0.03
+
+		if p.RelX < minX then p.RelX = maxX elseif p.RelX > maxX then p.RelX = minX end
+		if p.RelY < minY then p.RelY = maxY elseif p.RelY > maxY then p.RelY = minY end
+
+		p.Draw.Position = winPos + Vector2.new(p.RelX, p.RelY)
+		p.Draw.Transparency = 0.35 + (math.sin(p.Pulse) * 0.25)
+		p.Draw.Visible = true
+	end
+
+	local lineIdx = 1
+	for i = 1, #self.Particles do
+		for j = i + 1, #self.Particles do
+			if lineIdx <= self.LineCount then
+				local p1 = self.Particles[i]
+				local p2 = self.Particles[j]
+				local dist = math.sqrt((p1.RelX - p2.RelX)^2 + (p1.RelY - p2.RelY)^2)
+				if dist < 110 then
+					local l = self.Lines[lineIdx]
+					l.From = winPos + Vector2.new(p1.RelX, p1.RelY)
+					l.To = winPos + Vector2.new(p2.RelX, p2.RelY)
+					l.Transparency = math.clamp((1 - (dist / 110)) * 0.35, 0.05, 0.35)
+					l.Visible = true
+					lineIdx = lineIdx + 1
+				end
+			end
+		end
+	end
+
+	for k = lineIdx, self.LineCount do
+		self.Lines[k].Visible = false
+	end
+end
+
+-- // ==============================================================================
+-- // ENLARGED HD GLASSMORPHIC UI FRAMEWORK (3D TACTILE HOVER ENGINE)
 -- // ==============================================================================
 local UI = {
 	Visible = false,
@@ -495,7 +588,7 @@ function UI:Init(title, size)
 	})
 	win.Components.Background = NewDraw("Square", {
 		Filled = true, Color = Engine.Config.UI.Background,
-		Position = basePos, Size = win.Size, Visible = false, ZIndex = 3
+		Position = basePos, Size = win.Size, Visible = false, ZIndex = 2
 	})
 
 	local sideW = 180
@@ -527,11 +620,11 @@ function UI:Init(title, size)
 		Visible = false, ZIndex = 6
 	})
 	win.Components.LogoText = NewDraw("Text", {
-		Text = "CORE V4.1", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "CORE V4.2", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.Text, Position = basePos + Vector2.new(32, 16), Visible = false, ZIndex = 6
 	})
 	win.Components.BuildSubtitle = NewDraw("Text", {
-		Text = "BASKETBALL LEGENDS HD", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+		Text = "BASKETBALL LEGENDS 3D", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 		Color = Engine.Config.UI.AccentCyan, Position = basePos + Vector2.new(18, 40), Visible = false, ZIndex = 6
 	})
 
@@ -553,6 +646,7 @@ function UI:Init(title, size)
 	})
 
 	self.Window = win
+	BackgroundMatrix:Init()
 	return self
 end
 
@@ -607,7 +701,7 @@ function UI:CreateTab(name, iconTag)
 		tab.Drawings.Text.Color = Engine.Config.UI.SubText
 		tab.Drawings.Icon.Color = Engine.Config.UI.AccentCyan
 		for _, elem in ipairs(tab.Elements) do elem:SetVisible(false) end
-		for _, dd in ipairs(tab.Dropdowns) do dd.Open = false; dd:SetVisible(false) end
+		for _, dd in ipairs(tab.Dropdowns) do dd.Open = false; dd.AnimProgress = 0; dd:SetVisible(false) end
 		for _, card in ipairs(tab.Cards) do card:SetVisible(false) end
 	end
 
@@ -621,6 +715,11 @@ function UI:CreateTab(name, iconTag)
 		local cardH = height or 130
 
 		local card = {Drawings = {}}
+		card.Drawings.Shadow = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(cardW, cardH), Position = baseWin + Vector2.new(cardX, y + 4),
+			Visible = false, ZIndex = 3
+		})
 		card.Drawings.Bg = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.CardBg,
 			Size = Vector2.new(cardW, cardH), Position = baseWin + Vector2.new(cardX, y),
@@ -641,6 +740,7 @@ function UI:CreateTab(name, iconTag)
 			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
 		end
 		function card:UpdatePos(b)
+			card.Drawings.Shadow.Position = b + Vector2.new(cardX, y + 4)
 			card.Drawings.Bg.Position = b + Vector2.new(cardX, y)
 			card.Drawings.Border.Position = card.Drawings.Bg.Position
 			card.Drawings.Title.Position = card.Drawings.Bg.Position + Vector2.new(14, -20)
@@ -663,6 +763,10 @@ function UI:CreateTab(name, iconTag)
 		local bgCol = isWarning and Color3.fromRGB(36, 16, 22) or Color3.fromRGB(16, 26, 34)
 		local borderCol = isWarning and Color3.fromRGB(90, 26, 38) or Color3.fromRGB(24, 52, 68)
 
+		elem.Drawings.Shadow = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow, Size = Vector2.new(cardW, cardH),
+			Position = baseWin + Vector2.new(cardX, y + 2), Visible = false, ZIndex = 5
+		})
 		elem.Drawings.Bg = NewDraw("Square", {
 			Filled = true, Color = bgCol, Size = Vector2.new(cardW, cardH),
 			Position = baseWin + Vector2.new(cardX, y), Visible = false, ZIndex = 6
@@ -685,6 +789,7 @@ function UI:CreateTab(name, iconTag)
 			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
 		end
 		function elem:UpdatePos(b)
+			elem.Drawings.Shadow.Position = b + Vector2.new(cardX, y + 2)
 			elem.Drawings.Bg.Position = b + Vector2.new(cardX, y)
 			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
 			elem.Drawings.AccentBar.Position = elem.Drawings.Bg.Position
@@ -696,10 +801,139 @@ function UI:CreateTab(name, iconTag)
 		return elem
 	end
 
+	-- // ==========================================
+	-- // 3D TACTILE BUTTONS (PRESSED-IN DEPTH ENGINE)
+	-- // ==========================================
+	function tab:AddButton(label, callback, isDestructive)
+		local elem = {
+			Drawings = {},
+			IsHovered = false,
+			IsPressed = false,
+			HoverAlpha = 0,
+			BaseCol = isDestructive and Color3.fromRGB(48, 18, 24) or Engine.Config.UI.CardBorder,
+			HoverCol = isDestructive and Color3.fromRGB(68, 22, 30) or Color3.fromRGB(48, 48, 70),
+			BorderCol = isDestructive and Color3.fromRGB(140, 32, 46) or Engine.Config.UI.Border,
+			DepthOffset = 3
+		}
+		local baseWin = UI.SavedPosition
+		local y = tab.YOffset
+		tab.YOffset = tab.YOffset + 42
+
+		local ctrlX = 200
+		local btnW = UI.Window.Size.X - ctrlX - 20
+		local btnH = 30
+		local textCol = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Text
+
+		-- Base Drop Lip / Deep 3D Shadow Plate
+		elem.Drawings.BasePlate = NewDraw("Square", {
+			Filled = true, Color = isDestructive and Color3.fromRGB(24, 8, 12) or Engine.Config.UI.Shadow,
+			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y + elem.DepthOffset),
+			Visible = false, ZIndex = 5
+		})
+		-- Beveled Button Cap (Shifts down on hover / press)
+		elem.Drawings.Bg = NewDraw("Square", {
+			Filled = true, Color = elem.BaseCol,
+			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y),
+			Visible = false, ZIndex = 6
+		})
+		elem.Drawings.Border = NewDraw("Square", {
+			Filled = false, Thickness = 1, Color = elem.BorderCol,
+			Size = elem.Drawings.Bg.Size, Position = elem.Drawings.Bg.Position,
+			Visible = false, ZIndex = 7
+		})
+		elem.Drawings.TopHighlight = NewDraw("Line", {
+			Thickness = 1, Color = isDestructive and Color3.fromRGB(180, 50, 65) or Engine.Config.UI.AccentCyan,
+			Transparency = 0.4, From = elem.Drawings.Bg.Position + Vector2.new(1, 1),
+			To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1),
+			Visible = false, ZIndex = 8
+		})
+		elem.Drawings.Text = NewDraw("Text", {
+			Text = label, Size = 14, Center = true, Outline = true, OutlineColor = Color3.new(0, 0, 0),
+			Color = textCol, Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7),
+			Visible = false, ZIndex = 9
+		})
+
+		function elem:SetVisible(v)
+			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
+		end
+
+		function elem:UpdatePos(b)
+			local curY = y + (self.IsPressed and elem.DepthOffset or (self.IsHovered and 1.5 or 0))
+			elem.Drawings.BasePlate.Position = b + Vector2.new(ctrlX, y + elem.DepthOffset)
+			elem.Drawings.Bg.Position = b + Vector2.new(ctrlX, curY)
+			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
+			elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
+			elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
+			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
+		end
+
+		function elem:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = elem.Drawings.BasePlate.Position
+			local s = elem.Drawings.BasePlate.Size
+			local hovered = IsInBounds(m, p - Vector2.new(0, elem.DepthOffset), s + Vector2.new(0, elem.DepthOffset))
+
+			if hovered ~= self.IsHovered and not self.IsPressed then
+				self.IsHovered = hovered
+				local targetYOffset = hovered and 1.5 or 0
+				local targetBgCol = hovered and self.HoverCol or self.BaseCol
+				local startBgCol = elem.Drawings.Bg.Color
+				local startPos = elem.Drawings.Bg.Position
+
+				TweenEngine:Create(0.16, Easing.EaseOutQuad, function(t)
+					local curShift = Lerp(startPos.Y - (UI.Window.Position.Y + y), targetYOffset, t)
+					local finalY = UI.Window.Position.Y + y + curShift
+
+					elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, finalY)
+					elem.Drawings.Border.Position = elem.Drawings.Bg.Position
+					elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
+					elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
+					elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
+					elem.Drawings.Bg.Color = ColorLerp(startBgCol, targetBgCol, t)
+					elem.Drawings.TopHighlight.Transparency = Lerp(0.35, 0.85, t)
+				end)
+			end
+		end
+
+		function elem:Click()
+			self.IsPressed = true
+			-- Bottom-out physically into chassis
+			local pressY = UI.Window.Position.Y + y + elem.DepthOffset
+			elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, pressY)
+			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
+			elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
+			elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
+			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
+			elem.Drawings.Bg.Color = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent
+
+			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
+				local backY = Lerp(pressY, UI.Window.Position.Y + y + (elem.IsHovered and 1.5 or 0), t)
+				elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, backY)
+				elem.Drawings.Border.Position = elem.Drawings.Bg.Position
+				elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
+				elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
+				elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
+				elem.Drawings.Bg.Color = ColorLerp(isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent, elem.IsHovered and elem.HoverCol or elem.BaseCol, t)
+			end, function()
+				self.IsPressed = false
+			end)
+
+			callback()
+		end
+
+		elem.Bounds = function() return elem.Drawings.BasePlate.Position - Vector2.new(0, elem.DepthOffset), elem.Drawings.BasePlate.Size + Vector2.new(0, elem.DepthOffset) end
+		table.insert(tab.Elements, elem)
+		return elem
+	end
+
+	-- // ==========================================
+	-- // 3D TACTILE TOGGLES
+	-- // ==========================================
 	function tab:AddToggle(label, default, callback)
 		local elem = {
 			Value = default,
 			KnobAlpha = default and 1 or 0,
+			IsHovered = false,
 			Drawings = {}
 		}
 		local baseWin = UI.SavedPosition
@@ -714,6 +948,11 @@ function UI:CreateTab(name, iconTag)
 			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
 		})
+		-- 3D Track Recess
+		elem.Drawings.TrackShadow = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(pillW, pillH), Position = baseWin + Vector2.new(pillX, y + 2), Visible = false, ZIndex = 5
+		})
 		elem.Drawings.PillBg = NewDraw("Square", {
 			Filled = true, Color = default and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder,
 			Size = Vector2.new(pillW, pillH), Position = baseWin + Vector2.new(pillX, y), Visible = false, ZIndex = 6
@@ -726,6 +965,11 @@ function UI:CreateTab(name, iconTag)
 			Filled = false, Thickness = 2, Radius = 8, Color = Engine.Config.UI.AccentCyan,
 			Position = elem.Drawings.PillBg.Position + Vector2.new(pillW / 2, pillH / 2), Visible = false, ZIndex = 9
 		})
+		-- 3D Raised Knob
+		elem.Drawings.KnobShadow = NewDraw("Circle", {
+			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
+			Position = elem.Drawings.PillBg.Position + Vector2.new(default and 32 or 11, 12), Visible = false, ZIndex = 7
+		})
 		elem.Drawings.Knob = NewDraw("Circle", {
 			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
 			Position = elem.Drawings.PillBg.Position + Vector2.new(default and 32 or 11, 11), Visible = false, ZIndex = 8
@@ -735,12 +979,26 @@ function UI:CreateTab(name, iconTag)
 			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
 			self.Drawings.Pulse.Visible = false
 		end
+
 		function elem:UpdatePos(b)
 			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
+			elem.Drawings.TrackShadow.Position = b + Vector2.new(pillX, y + 2)
 			elem.Drawings.PillBg.Position = b + Vector2.new(pillX, y)
 			elem.Drawings.PillBorder.Position = elem.Drawings.PillBg.Position
 			local kx = Lerp(11, 32, self.KnobAlpha)
+			elem.Drawings.KnobShadow.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 12)
 			elem.Drawings.Knob.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 11)
+		end
+
+		function elem:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = elem.Drawings.PillBg.Position
+			local s = elem.Drawings.PillBg.Size
+			local hovered = IsInBounds(m, p, s)
+			if hovered ~= self.IsHovered then
+				self.IsHovered = hovered
+				elem.Drawings.PillBorder.Color = hovered and Engine.Config.UI.AccentCyan or Engine.Config.UI.Border
+			end
 		end
 
 		function elem:AnimateToggle(targetState)
@@ -762,6 +1020,7 @@ function UI:CreateTab(name, iconTag)
 			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
 				self.KnobAlpha = Lerp(startAlpha, endAlpha, t)
 				local kx = Lerp(11, 32, self.KnobAlpha)
+				elem.Drawings.KnobShadow.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 12)
 				elem.Drawings.Knob.Position = elem.Drawings.PillBg.Position + Vector2.new(kx, 11)
 				elem.Drawings.PillBg.Color = ColorLerp(startColor, targetColor, t)
 			end)
@@ -788,8 +1047,11 @@ function UI:CreateTab(name, iconTag)
 		return elem
 	end
 
+	-- // ==========================================
+	-- // 3D SLIDERS (INT & FLOAT)
+	-- // ==========================================
 	function tab:AddSlider(label, min, max, default, suffix, callback)
-		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false}
+		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false, IsHovered = false}
 		local baseWin = UI.SavedPosition
 		local y = tab.YOffset
 		tab.YOffset = tab.YOffset + 42
@@ -806,6 +1068,11 @@ function UI:CreateTab(name, iconTag)
 			Text = tostring(default) .. (suffix or ""), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.AccentCyan, Position = baseWin + Vector2.new(sliderX - 55, y), Visible = false, ZIndex = 6
 		})
+		-- Recessed Slider Track 3D
+		elem.Drawings.BarShadow = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 7), Visible = false, ZIndex = 5
+		})
 		elem.Drawings.BarBg = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.CardBorder,
 			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 6), Visible = false, ZIndex = 6
@@ -816,6 +1083,10 @@ function UI:CreateTab(name, iconTag)
 			Filled = true, Color = Engine.Config.UI.Accent,
 			Size = Vector2.new(sliderW * fillRatio, 8), Position = elem.Drawings.BarBg.Position, Visible = false, ZIndex = 7
 		})
+		elem.Drawings.KnobShadow = NewDraw("Circle", {
+			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
+			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 5), Visible = false, ZIndex = 7
+		})
 		elem.Drawings.Knob = NewDraw("Circle", {
 			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
 			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 4), Visible = false, ZIndex = 8
@@ -824,13 +1095,16 @@ function UI:CreateTab(name, iconTag)
 		function elem:SetVisible(v)
 			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
 		end
+
 		function elem:UpdatePos(b)
 			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y)
 			elem.Drawings.ValueBadge.Position = b + Vector2.new(sliderX - 55, y)
+			elem.Drawings.BarShadow.Position = b + Vector2.new(sliderX, y + 7)
 			elem.Drawings.BarBg.Position = b + Vector2.new(sliderX, y + 6)
 			local cur = math.clamp((self.Value - min) / (max - min), 0, 1)
 			elem.Drawings.BarFill.Position = elem.Drawings.BarBg.Position
 			elem.Drawings.BarFill.Size = Vector2.new(sliderW * cur, 8)
+			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 5)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
 		end
 
@@ -838,6 +1112,7 @@ function UI:CreateTab(name, iconTag)
 			self.Value = math.clamp(newVal, min, max)
 			local norm = math.clamp((self.Value - min) / (max - min), 0, 1)
 			elem.Drawings.BarFill.Size = Vector2.new(sliderW * norm, 8)
+			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 5)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 4)
 			elem.Drawings.ValueBadge.Text = tostring(self.Value) .. (suffix or "")
 		end
@@ -850,6 +1125,17 @@ function UI:CreateTab(name, iconTag)
 			callback(self.Value)
 		end
 
+		function elem:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = elem.Drawings.BarBg.Position
+			local s = elem.Drawings.BarBg.Size
+			local hovered = IsInBounds(m, p - Vector2.new(8, 10), s + Vector2.new(16, 20))
+			if hovered ~= self.IsHovered then
+				self.IsHovered = hovered
+				elem.Drawings.Knob.Color = hovered and Engine.Config.UI.AccentCyan or Color3.fromRGB(255, 255, 255)
+			end
+		end
+
 		elem.Bounds = function()
 			return elem.Drawings.BarBg.Position - Vector2.new(8, 10), elem.Drawings.BarBg.Size + Vector2.new(16, 20)
 		end
@@ -859,7 +1145,7 @@ function UI:CreateTab(name, iconTag)
 	end
 
 	function tab:AddSliderFloat(label, min, max, default, decimals, suffix, callback)
-		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false}
+		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false, IsHovered = false}
 		local baseWin = UI.SavedPosition
 		local y = tab.YOffset
 		tab.YOffset = tab.YOffset + 42
@@ -877,6 +1163,10 @@ function UI:CreateTab(name, iconTag)
 			Text = string.format(fmt, default) .. (suffix or ""), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.AccentCyan, Position = baseWin + Vector2.new(sliderX - 55, y), Visible = false, ZIndex = 6
 		})
+		elem.Drawings.BarShadow = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 7), Visible = false, ZIndex = 5
+		})
 		elem.Drawings.BarBg = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.CardBorder,
 			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 6), Visible = false, ZIndex = 6
@@ -887,6 +1177,10 @@ function UI:CreateTab(name, iconTag)
 			Filled = true, Color = Engine.Config.UI.Accent,
 			Size = Vector2.new(sliderW * fillRatio, 8), Position = elem.Drawings.BarBg.Position, Visible = false, ZIndex = 7
 		})
+		elem.Drawings.KnobShadow = NewDraw("Circle", {
+			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
+			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 5), Visible = false, ZIndex = 7
+		})
 		elem.Drawings.Knob = NewDraw("Circle", {
 			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
 			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 4), Visible = false, ZIndex = 8
@@ -895,13 +1189,16 @@ function UI:CreateTab(name, iconTag)
 		function elem:SetVisible(v)
 			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
 		end
+
 		function elem:UpdatePos(b)
 			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y)
 			elem.Drawings.ValueBadge.Position = b + Vector2.new(sliderX - 55, y)
+			elem.Drawings.BarShadow.Position = b + Vector2.new(sliderX, y + 7)
 			elem.Drawings.BarBg.Position = b + Vector2.new(sliderX, y + 6)
 			local cur = math.clamp((self.Value - min) / (max - min), 0, 1)
 			elem.Drawings.BarFill.Position = elem.Drawings.BarBg.Position
 			elem.Drawings.BarFill.Size = Vector2.new(sliderW * cur, 8)
+			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 5)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
 		end
 
@@ -909,6 +1206,7 @@ function UI:CreateTab(name, iconTag)
 			self.Value = tonumber(string.format(fmt, math.clamp(newVal, min, max)))
 			local norm = math.clamp((self.Value - min) / (max - min), 0, 1)
 			elem.Drawings.BarFill.Size = Vector2.new(sliderW * norm, 8)
+			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 5)
 			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 4)
 			elem.Drawings.ValueBadge.Text = string.format(fmt, self.Value) .. (suffix or "")
 		end
@@ -921,6 +1219,17 @@ function UI:CreateTab(name, iconTag)
 			callback(self.Value)
 		end
 
+		function elem:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = elem.Drawings.BarBg.Position
+			local s = elem.Drawings.BarBg.Size
+			local hovered = IsInBounds(m, p - Vector2.new(8, 10), s + Vector2.new(16, 20))
+			if hovered ~= self.IsHovered then
+				self.IsHovered = hovered
+				elem.Drawings.Knob.Color = hovered and Engine.Config.UI.AccentCyan or Color3.fromRGB(255, 255, 255)
+			end
+		end
+
 		elem.Bounds = function()
 			return elem.Drawings.BarBg.Position - Vector2.new(8, 10), elem.Drawings.BarBg.Size + Vector2.new(16, 20)
 		end
@@ -929,12 +1238,17 @@ function UI:CreateTab(name, iconTag)
 		return elem
 	end
 
+	-- // ==========================================
+	-- // ANIMATED ACCORDION 3D DROPDOWNS
+	-- // ==========================================
 	function tab:AddDropdown(label, list, default, callback)
 		local dd = {
 			Open = false,
 			Value = default,
 			List = list,
 			Options = {},
+			AnimProgress = 0,
+			IsHovered = false,
 			Drawings = {}
 		}
 		local baseWin = UI.SavedPosition
@@ -949,6 +1263,11 @@ function UI:CreateTab(name, iconTag)
 			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
 		})
+		-- 3D Drop Lip Base
+		dd.Drawings.BasePlate = NewDraw("Square", {
+			Filled = true, Color = Engine.Config.UI.Shadow,
+			Size = Vector2.new(ddWidth, 28), Position = baseWin + Vector2.new(ddX, y), Visible = false, ZIndex = 5
+		})
 		dd.Drawings.Bg = NewDraw("Square", {
 			Filled = true, Color = Engine.Config.UI.CardBorder,
 			Size = Vector2.new(ddWidth, 28), Position = baseWin + Vector2.new(ddX, y - 2), Visible = false, ZIndex = 6
@@ -956,6 +1275,11 @@ function UI:CreateTab(name, iconTag)
 		dd.Drawings.Border = NewDraw("Square", {
 			Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
 			Size = dd.Drawings.Bg.Size, Position = dd.Drawings.Bg.Position, Visible = false, ZIndex = 7
+		})
+		dd.Drawings.TopHighlight = NewDraw("Line", {
+			Thickness = 1, Color = Engine.Config.UI.AccentCyan, Transparency = 0.3,
+			From = dd.Drawings.Bg.Position + Vector2.new(1, 1), To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1),
+			Visible = false, ZIndex = 8
 		})
 		dd.Drawings.Value = NewDraw("Text", {
 			Text = tostring(default), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
@@ -975,29 +1299,29 @@ function UI:CreateTab(name, iconTag)
 			table.clear(self.Options)
 			self.List = newList
 
-			local optYOffset = 30
-			for _, name in ipairs(newList) do
+			for idx, name in ipairs(newList) do
 				local opt = {
+					Index = idx,
 					Bg = NewDraw("Square", {
 						Filled = true, Color = Engine.Config.UI.Sidebar,
-						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, optYOffset),
+						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, 28 + (idx - 1) * 26),
 						Visible = false, ZIndex = 40
 					}),
 					Border = NewDraw("Square", {
 						Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, optYOffset),
+						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, 28 + (idx - 1) * 26),
 						Visible = false, ZIndex = 41
 					}),
 					Text = NewDraw("Text", {
 						Text = tostring(name), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
 						Color = (name == self.Value) and Engine.Config.UI.AccentCyan or Engine.Config.UI.Text,
-						Position = dd.Drawings.Bg.Position + Vector2.new(10, optYOffset + 5), Visible = false, ZIndex = 42
+						Position = dd.Drawings.Bg.Position + Vector2.new(10, 28 + (idx - 1) * 26 + 5), Visible = false, ZIndex = 42
 					}),
-					Value = name
+					Value = name,
+					IsHovered = false
 				}
 				opt.Bounds = function() return opt.Bg.Position, opt.Bg.Size end
 				table.insert(self.Options, opt)
-				optYOffset = optYOffset + 26
 			end
 		end
 
@@ -1005,12 +1329,14 @@ function UI:CreateTab(name, iconTag)
 
 		function dd:SetVisible(v)
 			dd.Drawings.Text.Visible = v and UI.Visible
+			dd.Drawings.BasePlate.Visible = v and UI.Visible
 			dd.Drawings.Bg.Visible = v and UI.Visible
 			dd.Drawings.Border.Visible = v and UI.Visible
+			dd.Drawings.TopHighlight.Visible = v and UI.Visible
 			dd.Drawings.Value.Visible = v and UI.Visible
 			dd.Drawings.Arrow.Visible = v and UI.Visible
 
-			local showOptions = v and UI.Visible and self.Open
+			local showOptions = v and UI.Visible and (self.AnimProgress > 0.05)
 			for _, opt in ipairs(self.Options) do
 				opt.Text.Visible = showOptions
 				opt.Bg.Visible = showOptions
@@ -1020,24 +1346,90 @@ function UI:CreateTab(name, iconTag)
 
 		function dd:UpdatePos(b)
 			dd.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
-			dd.Drawings.Bg.Position = b + Vector2.new(ddX, y - 2)
+			dd.Drawings.BasePlate.Position = b + Vector2.new(ddX, y)
+			local shiftY = (self.IsHovered and not self.Open) and 1.5 or 0
+			dd.Drawings.Bg.Position = b + Vector2.new(ddX, y - 2 + shiftY)
 			dd.Drawings.Border.Position = dd.Drawings.Bg.Position
+			dd.Drawings.TopHighlight.From = dd.Drawings.Bg.Position + Vector2.new(1, 1)
+			dd.Drawings.TopHighlight.To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1)
 			dd.Drawings.Value.Position = dd.Drawings.Bg.Position + Vector2.new(10, 6)
 			dd.Drawings.Arrow.Position = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 20, 8)
 
-			local oy = 30
-			for _, opt in ipairs(dd.Options) do
+			for idx, opt in ipairs(dd.Options) do
+				local oy = 28 + ((idx - 1) * 26 * self.AnimProgress)
 				opt.Bg.Position = dd.Drawings.Bg.Position + Vector2.new(0, oy)
 				opt.Border.Position = opt.Bg.Position
 				opt.Text.Position = dd.Drawings.Bg.Position + Vector2.new(10, oy + 5)
-				oy = oy + 26
 			end
 		end
 
 		function dd:Toggle()
 			self.Open = not self.Open
 			self.Drawings.Arrow.Text = self.Open and "▲" or "▼"
-			self:SetVisible(true)
+
+			local startP = self.AnimProgress
+			local targetP = self.Open and 1 or 0
+			local easing = self.Open and Easing.EaseOutBack or Easing.EaseInQuad
+
+			TweenEngine:Create(0.22, easing, function(t)
+				self.AnimProgress = Lerp(startP, targetP, t)
+				local showOptions = UI.Visible and (self.AnimProgress > 0.05)
+				for idx, opt in ipairs(self.Options) do
+					local oy = 28 + ((idx - 1) * 26 * self.AnimProgress)
+					opt.Bg.Position = self.Drawings.Bg.Position + Vector2.new(0, oy)
+					opt.Border.Position = opt.Bg.Position
+					opt.Text.Position = self.Drawings.Bg.Position + Vector2.new(10, oy + 5)
+
+					opt.Bg.Visible = showOptions
+					opt.Border.Visible = showOptions
+					opt.Text.Visible = showOptions
+					opt.Bg.Transparency = math.clamp(self.AnimProgress, 0, 1)
+				end
+			end, function()
+				if not self.Open then
+					for _, opt in ipairs(self.Options) do
+						opt.Bg.Visible = false
+						opt.Border.Visible = false
+						opt.Text.Visible = false
+					end
+				end
+			end)
+		end
+
+		function dd:StepHover(m)
+			if not UI.Visible or UI.IsAnimating then return end
+			local p = dd.Drawings.Bg.Position
+			local s = dd.Drawings.Bg.Size
+			local hovered = IsInBounds(m, p, s)
+
+			if hovered ~= self.IsHovered and not self.Open then
+				self.IsHovered = hovered
+				local targetShift = hovered and 1.5 or 0
+				local startY = dd.Drawings.Bg.Position.Y
+
+				TweenEngine:Create(0.15, Easing.EaseOutQuad, function(t)
+					local newY = Lerp(startY, UI.Window.Position.Y + y - 2 + targetShift, t)
+					dd.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ddX, newY)
+					dd.Drawings.Border.Position = dd.Drawings.Bg.Position
+					dd.Drawings.TopHighlight.From = dd.Drawings.Bg.Position + Vector2.new(1, 1)
+					dd.Drawings.TopHighlight.To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1)
+					dd.Drawings.Value.Position = dd.Drawings.Bg.Position + Vector2.new(10, 6)
+					dd.Drawings.Arrow.Position = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 20, 8)
+					dd.Drawings.TopHighlight.Transparency = Lerp(0.3, 0.8, t)
+				end)
+			end
+
+			if self.Open and self.AnimProgress > 0.8 then
+				for _, opt in ipairs(self.Options) do
+					local op, os = opt.Bounds()
+					local optHover = IsInBounds(m, op, os)
+					if optHover ~= opt.IsHovered then
+						opt.IsHovered = optHover
+						opt.Bg.Color = optHover and Color3.fromRGB(24, 24, 38) or Engine.Config.UI.Sidebar
+						opt.Text.Color = (opt.Value == self.Value or optHover) and Engine.Config.UI.AccentCyan or Engine.Config.UI.Text
+					end
+				end
+			end
 		end
 
 		function dd:SetValue(val)
@@ -1058,53 +1450,6 @@ function UI:CreateTab(name, iconTag)
 		table.insert(tab.Dropdowns, dd)
 		table.insert(Engine.UIElements, dd)
 		return dd
-	end
-
-	function tab:AddButton(label, callback, isDestructive)
-		local elem = {Drawings = {}}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 38
-
-		local ctrlX = 200
-		local btnW = UI.Window.Size.X - ctrlX - 20
-		local bgCol = isDestructive and Color3.fromRGB(48, 16, 22) or Engine.Config.UI.CardBorder
-		local borderCol = isDestructive and Color3.fromRGB(120, 30, 42) or Engine.Config.UI.Border
-		local textCol = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Text
-
-		elem.Drawings.Bg = NewDraw("Square", {
-			Filled = true, Color = bgCol,
-			Size = Vector2.new(btnW, 30), Position = baseWin + Vector2.new(ctrlX, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.Border = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = borderCol,
-			Size = elem.Drawings.Bg.Size, Position = elem.Drawings.Bg.Position, Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 14, Center = true, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = textCol, Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-		end
-		function elem:UpdatePos(b)
-			elem.Drawings.Bg.Position = b + Vector2.new(ctrlX, y)
-			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
-		end
-
-		function elem:Click()
-			elem.Drawings.Bg.Color = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent
-			TweenEngine:Create(0.2, Easing.EaseOutQuad, function(t)
-				elem.Drawings.Bg.Color = ColorLerp(isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent, bgCol, t)
-			end)
-			callback()
-		end
-
-		elem.Bounds = function() return elem.Drawings.Bg.Position, elem.Drawings.Bg.Size end
-		table.insert(tab.Elements, elem)
-		return elem
 	end
 
 	table.insert(self.Tabs, tab)
@@ -1180,9 +1525,23 @@ function UI:SetVisible(state)
 	end
 end
 
+-- Ambient Background + Hover Dispatcher Loop
 table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
-	if UI.Visible and UI.Window and UI.Window.Components.Telemetry then
-		UI.Window.Components.Telemetry.Text = string.format("FPS: %d | PING: %dms", Engine.FPS, Engine.Ping)
+	if UI.Window then
+		BackgroundMatrix:Update(UI.Window.Position, UI.Window.Size, UI.Visible)
+		if UI.Visible and UI.Window.Components.Telemetry then
+			UI.Window.Components.Telemetry.Text = string.format("FPS: %d | PING: %dms", Engine.FPS, Engine.Ping)
+		end
+	end
+
+	if UI.Visible and UI.CurrentTab and not UI.IsAnimating then
+		local m = UserInputService:GetMouseLocation()
+		for _, elem in ipairs(UI.CurrentTab.Elements) do
+			if elem.StepHover then elem:StepHover(m) end
+		end
+		for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
+			if dd.StepHover then dd:StepHover(m) end
+		end
 	end
 end))
 
@@ -1408,20 +1767,17 @@ local function ShowSplashScreen(onFinish)
 		return d
 	end
 
-	-- Cinematic Lighting Blur Instance
 	local blur = Instance.new("BlurEffect")
 	blur.Name = "CoreSplashBlur"
 	blur.Size = 0
 	blur.Parent = Lighting
 
-	-- Fullscreen Frosted Dark Screen Overlay
 	local screenDim = NewSplashDraw("Square", {
 		Filled = true, Color = Color3.fromRGB(0, 0, 0),
 		Position = Vector2.new(0, 0), Size = Vector2.new(screenW, screenH),
 		Transparency = 0.75, Visible = true, ZIndex = 88
 	})
 
-	-- Splash Card Frame
 	local glow = NewSplashDraw("Square", {
 		Filled = false, Thickness = 3, Color = Engine.Config.UI.Accent,
 		Position = splashPos - Vector2.new(2, 2), Size = Vector2.new(splashW + 4, splashH + 4),
@@ -1468,12 +1824,10 @@ local function ShowSplashScreen(onFinish)
 		Center = true, Visible = true, ZIndex = 103
 	})
 
-	-- Ramp Up Blur Smoothly
 	TweenEngine:Create(0.4, Easing.EaseOutQuad, function(t)
 		blur.Size = Lerp(0, 24, t)
 	end)
 
-	-- Animate Splash over 2.0 Seconds
 	TweenEngine:Create(2.0, Easing.EaseOutQuad, function(t)
 		trackFill.Size = Vector2.new(trackW * t, trackH)
 		if t < 0.35 then
@@ -1489,7 +1843,6 @@ local function ShowSplashScreen(onFinish)
 	end, function()
 		task.wait(0.15)
 
-		-- Smooth Blur & Splash Fade Out
 		TweenEngine:Create(0.35, Easing.EaseOutQuad, function(t)
 			blur.Size = Lerp(24, 0, t)
 			screenDim.Transparency = Lerp(0.75, 0, t)
@@ -1512,7 +1865,7 @@ local function ShowSplashScreen(onFinish)
 end
 
 -- // ==============================================================================
--- // CONSTRUCT V4.1 UI INTERFACE
+-- // CONSTRUCT V4.2 UI INTERFACE
 -- // ==============================================================================
 UI:Init("CORE BASKETBALL", Vector2.new(680, 530))
 
@@ -1626,6 +1979,6 @@ LoadConfigProfile("Default")
 ShowSplashScreen(function()
 	Engine.Loaded = true
 	UI:SetVisible(true)
-	NotificationManager:Notify("CORE BASKETBALL", "V4.1 Cinematic Edition Loaded (320ms)", 3, "Success")
-	print("[Core Basketball Legends #1] V4.1 Cinematic Edition Loaded.")
+	NotificationManager:Notify("CORE BASKETBALL", "V4.2 3D Tactile Edition Loaded (320ms)", 3, "Success")
+	print("[Core Basketball Legends #1] V4.2 3D Tactile Edition Loaded.")
 end)
