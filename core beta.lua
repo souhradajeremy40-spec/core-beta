@@ -194,11 +194,13 @@ Post = {
 Enabled = true,
 AutoShove = true,
 AutoFace = true,
-AutoRange = 8.0,
-FastShove = true,
-ShoveBoxSize = 6.0,
-Key = Enum.KeyCode.G,
-Mode = "Hold",
+AutoDash = true,
+AutoRange = 6.0,
+DashSpeed = 22.0,
+PulseShove = true,
+PulseInterval = 0.6,
+Key = Enum.KeyCode.Q,
+Mode = "Toggle",
 Active = false,
 },
 StealReach = {
@@ -468,14 +470,6 @@ return true
 end
 end
 end
-local root = char:FindFirstChild("HumanoidRootPart")
-if root then
-for _, ball in ipairs(Engine.BallCache) do
-if ball and ball.Parent and (ball.Position - root.Position).Magnitude <= 4.2 then
-return true
-end
-end
-end
 return false
 end
 local function GetPlayerFromModel(model)
@@ -487,10 +481,16 @@ end
 local function IsOnDifferentTeam(model)
 local otherPlayer = GetPlayerFromModel(model)
 if not otherPlayer then return true end
-if not LocalPlayer.Team or not otherPlayer.Team then
-return otherPlayer ~= LocalPlayer
+if otherPlayer == LocalPlayer then return false end
+local myTeam = LocalPlayer.Team
+local otherTeam = otherPlayer.Team
+if not myTeam or not otherTeam then return true end
+if myTeam ~= otherTeam then return true end
+local teamName = string.lower(myTeam.Name)
+if teamName == "lobby" or teamName == "spectator" or teamName == "spec" or teamName == "free" or teamName:find("gym") or teamName:find("practice") then
+return true
 end
-return LocalPlayer.Team ~= otherPlayer.Team
+return false
 end
 local function FindOpponentWithBall()
 local myChar = LocalPlayer.Character
@@ -963,8 +963,9 @@ end))
 local PostState = {
 ServerActive = false,
 ServerHand = nil,
-Box = nil,
-BoxChar = nil,
+LastTick = 0,
+NextPulse = 0,
+PulseUntil = 0,
 }
 local function GetPostingRemote()
 local packages = ReplicatedStorage:FindFirstChild("Packages")
@@ -977,48 +978,6 @@ end
 local function GetPostHand()
 local hand = DetectBallHand(LocalPlayer.Character)
 return hand == "left" and "Left" or "Right"
-end
-local function DestroyShoveBox()
-if PostState.Box then
-pcall(function() PostState.Box:Destroy() end)
-end
-PostState.Box = nil
-PostState.BoxChar = nil
-end
-local function UpdateShoveBox()
-local char = LocalPlayer.Character
-local root = char and char:FindFirstChild("HumanoidRootPart")
-local enabled = Engine.Config.Post.Enabled and Engine.Config.Post.FastShove
-if not (enabled and root) then
-DestroyShoveBox()
-return
-end
-if PostState.BoxChar ~= char or not PostState.Box or not PostState.Box.Parent then
-DestroyShoveBox()
-local box = Instance.new("Part")
-box.Name = "CoreShoveBox"
-box.Shape = Enum.PartType.Block
-box.Size = Vector3.new(6, 6, 6)
-box.Transparency = 1
-box.CanCollide = false
-box.CanTouch = true
-box.CanQuery = false
-box.CastShadow = false
-box.Massless = true
-box.Anchored = false
-box.CFrame = root.CFrame
-box.Parent = char
-local weld = Instance.new("WeldConstraint")
-weld.Part0 = box
-weld.Part1 = root
-weld.Parent = box
-PostState.Box = box
-PostState.BoxChar = char
-end
-pcall(function()
-local size = math.clamp(Engine.Config.Post.ShoveBoxSize, 2, 12)
-PostState.Box.Size = Vector3.new(size, size, size)
-end)
 end
 local function FindShoveTarget()
 local char = LocalPlayer.Character
@@ -1061,22 +1020,50 @@ pcall(function() remote:FireServer(false, oldHand) end)
 end
 end
 table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
-UpdateShoveBox()
+local now = os.clock()
+local dt = math.clamp(now - PostState.LastTick, 0, 0.08)
+PostState.LastTick = now
 FlushPosting(false)
-if PostState.ServerActive and Engine.Config.Post.AutoFace then
+if PostState.ServerActive and (Engine.Config.Post.AutoFace or Engine.Config.Post.AutoDash) then
 local char = LocalPlayer.Character
 local root = char and char:FindFirstChild("HumanoidRootPart")
 local target = FindShoveTarget()
 local tRoot = target and target:FindFirstChild("HumanoidRootPart")
 if root and tRoot then
 local pos = root.Position
-local dir = tRoot.Position - pos
-dir = Vector3.new(dir.X, 0, dir.Z)
-if dir.Magnitude > 0.1 then
-local faceTarget = CFrame.lookAt(pos, pos + dir.Unit)
+local flat = Vector3.new(tRoot.Position.X - pos.X, 0, tRoot.Position.Z - pos.Z)
+local dist = flat.Magnitude
+local moveRange = Engine.Config.Post.Active and Engine.Config.Post.AutoRange or math.min(Engine.Config.Post.AutoRange, 5.0)
+if dist <= moveRange and dist > 0.05 then
+local dir = flat.Unit
+local newPos = pos
+if Engine.Config.Post.AutoDash and dt > 0 then
+local contactDist = 2.1
+local retreatDist = 5.0
+if Engine.Config.Post.PulseShove and dist <= 5.5 and now >= PostState.NextPulse then
+PostState.NextPulse = now + math.clamp(Engine.Config.Post.PulseInterval, 0.25, 2.0)
+PostState.PulseUntil = now + 0.16
+end
+local desiredDist = contactDist
+if now < PostState.PulseUntil then desiredDist = retreatDist end
+local diff = dist - desiredDist
+if math.abs(diff) > 0.12 then
+local speed = math.clamp(Engine.Config.Post.DashSpeed, 4, 60)
+local step = math.min(math.abs(diff), speed * dt)
+newPos = pos + dir * (diff > 0 and step or -step)
+end
+end
+if Engine.Config.Post.AutoFace then
+local faceTarget = CFrame.lookAt(newPos, newPos + dir)
 local angle = (GetPostHand() == "Left") and 90 or -90
 root.CFrame = faceTarget * CFrame.Angles(0, math.rad(angle), 0)
+elseif newPos ~= pos then
+root.CFrame = CFrame.new(newPos) * (root.CFrame - root.Position)
 end
+end
+else
+PostState.NextPulse = 0
+PostState.PulseUntil = 0
 end
 end
 end))
@@ -1087,7 +1074,8 @@ if remote then pcall(function() remote:FireServer(false, PostState.ServerHand or
 end
 PostState.ServerActive = false
 PostState.ServerHand = nil
-DestroyShoveBox()
+PostState.NextPulse = 0
+PostState.PulseUntil = 0
 end))
 local function Notify(title, message, duration, nType)
 duration = duration or 3
@@ -1279,7 +1267,45 @@ end
 end)
 local LastGuardOpponentPos = nil
 local LastJumpBlockTime = 0
-local IsCurrentlyContesting = false
+local GuardStanceOwned = false
+local LastGuardStanceToggle = 0
+local GuardMoveVelocity = Vector3.zero
+local function GetGuardRemote()
+local packages = ReplicatedStorage:FindFirstChild("Packages")
+local knit = packages and packages:FindFirstChild("Knit")
+local services = knit and knit:FindFirstChild("Services")
+local control = services and services:FindFirstChild("ControlService")
+local re = control and control:FindFirstChild("RE")
+return re and re:FindFirstChild("Guard") or nil
+end
+local function ApplyGuardStance(desired)
+pcall(function()
+VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F, false, game)
+end)
+task.delay(0.05, function()
+pcall(function()
+VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+end)
+end)
+task.delay(0.30, function()
+local char = LocalPlayer.Character
+if char and (char:GetAttribute("Guarding") == true) ~= desired then
+local remote = GetGuardRemote()
+if remote then
+pcall(function() remote:FireServer(desired) end)
+end
+end
+end)
+end
+local function ReleaseOwnedGuardStance(char, now)
+if not GuardStanceOwned then return end
+local guarding = char and char:GetAttribute("Guarding") == true
+if guarding and (now - LastGuardStanceToggle) >= 0.3 then
+LastGuardStanceToggle = now
+ApplyGuardStance(false)
+end
+GuardStanceOwned = false
+end
 local MovementState = { LastTick = 0 }
 local DTCState = { LastTick = 0, StepToggle = false }
 local MoveRayParams = RaycastParams.new()
@@ -1445,16 +1471,26 @@ else
 local oppLook = oppRoot.CFrame.LookVector
 guardOffsetDir = Vector3.new(oppLook.X, 0, oppLook.Z).Unit
 end
+local mode = Engine.Config.AutoGuard.BypassMode
 local targetGuardPos = predOppPos + (guardOffsetDir * Engine.Config.AutoGuard.GuardDistance)
+if mode == "Legit" then
+local sideAng = math.sin(now * 1.7 + (LocalPlayer.UserId % 7)) * 0.22
+local offsetFlat = Vector3.new(targetGuardPos.X - predOppPos.X, 0, targetGuardPos.Z - predOppPos.Z)
+if offsetFlat.Magnitude > 0.1 then
+local rotatedOffset = CFrame.Angles(0, sideAng, 0):VectorToWorldSpace(offsetFlat)
+targetGuardPos = Vector3.new(predOppPos.X + rotatedOffset.X, root.Position.Y, predOppPos.Z + rotatedOffset.Z)
+end
+end
 targetGuardPos = Vector3.new(targetGuardPos.X, root.Position.Y, targetGuardPos.Z)
 local moveVector = (targetGuardPos - root.Position)
 local horizontalDist = Vector2.new(moveVector.X, moveVector.Z).Magnitude
 local lookTarget = Vector3.new(currentOppPos.X, root.Position.Y, currentOppPos.Z)
 hum.AutoRotate = false
 local lookCF = CFrame.lookAt(root.Position, lookTarget)
-root.CFrame = root.CFrame:Lerp(lookCF, 1 - math.exp(-25 * dt))
-local mode = Engine.Config.AutoGuard.BypassMode
+local faceRate = (mode == "Legit") and 8.5 or 25
+root.CFrame = root.CFrame:Lerp(lookCF, 1 - math.exp(-faceRate * dt))
 if mode == "Lockdown" then
+GuardMoveVelocity = Vector3.zero
 if horizontalDist > 0.1 then
 local speedMultiplier = Engine.Config.AutoGuard.SpeedBoost
 if horizontalDist > 2.0 then speedMultiplier = speedMultiplier * 1.5 end
@@ -1464,25 +1500,37 @@ root.CFrame = CFrame.lookAt(nextPos, lookTarget)
 root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 end
 elseif mode == "Legit" then
-if horizontalDist > 0.35 then
+local customSpeed = Engine.Config.AutoGuard.LegitSpeed or 18.0
+local curVel = root.AssemblyLinearVelocity
+if horizontalDist > 0.45 then
 local moveDir = Vector3.new(moveVector.X, 0, moveVector.Z).Unit
 hum:Move(moveDir, false)
-local customSpeed = Engine.Config.AutoGuard.LegitSpeed or 18.0
-local currentY = root.AssemblyLinearVelocity.Y
-root.AssemblyLinearVelocity = Vector3.new(moveDir.X * customSpeed, currentY, moveDir.Z * customSpeed)
+local targetVel = Vector3.new(moveDir.X * customSpeed, 0, moveDir.Z * customSpeed)
+GuardMoveVelocity = GuardMoveVelocity:Lerp(targetVel, 1 - math.exp(-7.5 * dt))
 else
 hum:Move(Vector3.zero, false)
+GuardMoveVelocity = GuardMoveVelocity * math.exp(-12 * dt)
 end
+root.AssemblyLinearVelocity = Vector3.new(GuardMoveVelocity.X, curVel.Y, GuardMoveVelocity.Z)
 elseif mode == "Magnetic" then
+GuardMoveVelocity = Vector3.zero
 root.CFrame = CFrame.lookAt(targetGuardPos, lookTarget)
 root.AssemblyLinearVelocity = Vector3.zero
 end
 if Engine.Config.AutoGuard.AutoFContest then
-if not IsCurrentlyContesting then
-IsCurrentlyContesting = true
-VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F, false, game)
-VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.ButtonR1, false, game)
+local isGuarding = char:GetAttribute("Guarding") == true
+if not isGuarding then
+if GuardStanceOwned and (now - LastGuardStanceToggle) > 0.8 then
+GuardStanceOwned = false
 end
+if (now - LastGuardStanceToggle) >= 0.45 then
+LastGuardStanceToggle = now
+GuardStanceOwned = true
+ApplyGuardStance(true)
+end
+end
+elseif GuardStanceOwned then
+ReleaseOwnedGuardStance(char, now)
 end
 if Engine.Config.AutoGuard.AutoJumpBlock and (now - LastJumpBlockTime > 0.85) then
 local isOppJumping = (rawVel.Y > 3.0) or (oppHum and oppHum.FloorMaterial == Enum.Material.Air)
@@ -1498,29 +1546,20 @@ end)
 end
 end
 else
-if IsCurrentlyContesting then
-IsCurrentlyContesting = false
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
-end
+GuardMoveVelocity = Vector3.zero
+ReleaseOwnedGuardStance(char, now)
 end
 else
-if IsCurrentlyContesting then
-IsCurrentlyContesting = false
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
-end
+GuardMoveVelocity = Vector3.zero
+ReleaseOwnedGuardStance(char, now)
 LastGuardOpponentPos = nil
 if not Engine.Config.ShiftLock.Enabled then
 hum.AutoRotate = true
 end
 end
 else
-if IsCurrentlyContesting then
-IsCurrentlyContesting = false
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
-VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
-end
+GuardMoveVelocity = Vector3.zero
+ReleaseOwnedGuardStance(char, now)
 LastGuardOpponentPos = nil
 end
 if Engine.Config.ReboundSteal.Enabled then
@@ -1754,11 +1793,13 @@ Post = {
 Enabled = Engine.Config.Post.Enabled,
 AutoShove = Engine.Config.Post.AutoShove,
 AutoFace = Engine.Config.Post.AutoFace,
+AutoDash = Engine.Config.Post.AutoDash,
 AutoRange = Engine.Config.Post.AutoRange,
-FastShove = Engine.Config.Post.FastShove,
-ShoveBoxSize = Engine.Config.Post.ShoveBoxSize,
-Key = Engine.Config.Post.Key and Engine.Config.Post.Key.Name or "G",
-Mode = Engine.Config.Post.Mode,
+DashSpeed = Engine.Config.Post.DashSpeed,
+PulseShove = Engine.Config.Post.PulseShove,
+PulseInterval = Engine.Config.Post.PulseInterval,
+Key = Engine.Config.Post.Key and Engine.Config.Post.Key.Name or "Q",
+Mode = "Toggle",
 },
 StealReach = {
 Enabled = Engine.Config.StealReach.Enabled,
@@ -1942,22 +1983,27 @@ if data.Post.AutoFace ~= nil then
 Engine.Config.Post.AutoFace = data.Post.AutoFace
 if UI_Controls.Post_FaceToggle then UI_Controls.Post_FaceToggle:Set(data.Post.AutoFace, true) end
 end
+if data.Post.AutoDash ~= nil then
+Engine.Config.Post.AutoDash = data.Post.AutoDash
+if UI_Controls.Post_DashToggle then UI_Controls.Post_DashToggle:Set(data.Post.AutoDash, true) end
+end
 if data.Post.AutoRange ~= nil then
 Engine.Config.Post.AutoRange = data.Post.AutoRange
 if UI_Controls.Post_RangeSlider then UI_Controls.Post_RangeSlider:Set(data.Post.AutoRange, true) end
 end
-if data.Post.FastShove ~= nil then
-Engine.Config.Post.FastShove = data.Post.FastShove
-if UI_Controls.Post_FastToggle then UI_Controls.Post_FastToggle:Set(data.Post.FastShove, true) end
+if data.Post.DashSpeed ~= nil then
+Engine.Config.Post.DashSpeed = data.Post.DashSpeed
+if UI_Controls.Post_DashSlider then UI_Controls.Post_DashSlider:Set(data.Post.DashSpeed, true) end
 end
-if data.Post.ShoveBoxSize ~= nil then
-Engine.Config.Post.ShoveBoxSize = data.Post.ShoveBoxSize
-if UI_Controls.Post_BoxSlider then UI_Controls.Post_BoxSlider:Set(data.Post.ShoveBoxSize, true) end
+if data.Post.PulseShove ~= nil then
+Engine.Config.Post.PulseShove = data.Post.PulseShove
+if UI_Controls.Post_PulseToggle then UI_Controls.Post_PulseToggle:Set(data.Post.PulseShove, true) end
 end
-if data.Post.Mode ~= nil then
-Engine.Config.Post.Mode = data.Post.Mode
-if UI_Controls.Post_ModeDropdown then UI_Controls.Post_ModeDropdown:Set(data.Post.Mode, true) end
+if data.Post.PulseInterval ~= nil then
+Engine.Config.Post.PulseInterval = data.Post.PulseInterval
+if UI_Controls.Post_PulseSlider then UI_Controls.Post_PulseSlider:Set(data.Post.PulseInterval, true) end
 end
+Engine.Config.Post.Mode = "Toggle"
 if data.Post.Key and Enum.KeyCode[data.Post.Key] then
 local key = Enum.KeyCode[data.Post.Key]
 Engine.Config.Post.Key = key
@@ -2198,7 +2244,8 @@ end
 end)
 PostState.ServerActive = false
 PostState.ServerHand = nil
-DestroyShoveBox()
+PostState.NextPulse = 0
+PostState.PulseUntil = 0
 pcall(function()
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
@@ -2255,7 +2302,7 @@ local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/souhr
 Library:DestroyAll()
 Hub = Library:CreateWindow({
 Title = "CORE BASKETBALL",
-Subtitle = "V1 🔩 Alpha (Lockdown Defense Overhaul)",
+Subtitle = "V1 - Alpha (Lockdown Defense Overhaul)",
 Size = UDim2.fromOffset(820, 540),
 ToggleKey = Enum.KeyCode.None,
 Theme = CoreThemeMap[Engine.ActiveThemeName] or "Neon Indigo",
@@ -2263,13 +2310,13 @@ BackgroundStyle = "Velvet Nebula",
 BackgroundEffects = true,
 LogoWatermark = true,
 LoadingScreen = {
-Title = "🔥  C O R E  V 1 ALPHA  🔥",
-Subtitle = "BASKETBALL LEGENDS â€¢ Ranked & Controller Fixed",
+Title = "CORE V1 ALPHA",
+Subtitle = "BASKETBALL LEGENDS - Ranked & Controller Fixed",
 Duration = 1.05,
 Stages = {
 "[1/3] Hooking Knit Remote & Ranked Court Scanner...",
 "[2/3] Calibrating Multi-Player Guard & Gamepad...",
-"[3/3] Gateway Synchronized â€¢ Ready to Play!",
+"[3/3] Gateway Synchronized - Ready to Play!",
 },
 },
 })
@@ -2293,17 +2340,17 @@ end,
 RefreshKeybindHUD()
 return handle
 end
-local TAB_GREEN = Hub:CreateTab("Auto Green", "🗑️")
-local TAB_BALL = Hub:CreateTab("Ball Mods", "🏀")
-local TAB_GUARD = Hub:CreateTab("Defense", "🧑‍🦽‍➡️")
-local TAB_RAGE = Hub:CreateTab("Rage Steal", "⛹️")
-local TAB_POST = Hub:CreateTab("Post", "🖕🏼")
-local TAB_REACH = Hub:CreateTab("Steal Reach", "👇🏿")
-local TAB_MOVE = Hub:CreateTab("Movement", "👌🏿")
-local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "💅🏿")
-local TAB_PERF = Hub:CreateTab("FPS Booster", "💪🏿")
-local TAB_CFG = Hub:CreateTab("Configs", "💻")
-local TAB_SET = Hub:CreateTab("Settings", "⚙️")
+local TAB_GREEN = Hub:CreateTab("Auto Green", "G")
+local TAB_BALL = Hub:CreateTab("Ball Mods", "B")
+local TAB_GUARD = Hub:CreateTab("Defense", "D")
+local TAB_RAGE = Hub:CreateTab("Rage Steal", "S")
+local TAB_POST = Hub:CreateTab("Post", "P")
+local TAB_REACH = Hub:CreateTab("Steal Reach", "R")
+local TAB_MOVE = Hub:CreateTab("Movement", "M")
+local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "L")
+local TAB_PERF = Hub:CreateTab("FPS Booster", "F")
+local TAB_CFG = Hub:CreateTab("Configs", "C")
+local TAB_SET = Hub:CreateTab("Settings", "O")
 local greenCard = TAB_GREEN:AddCard("Auto-Green (Keyboard & Gamepad RT / X / A)")
 UI_Controls.AutoGreen_Toggle = AddToggle(TAB_GREEN, greenCard, "Auto Green Master Switch", Engine.Config.AutoGreen.Enabled, function(v)
 Engine.Config.AutoGreen.Enabled = v
@@ -2413,14 +2460,11 @@ local postCard = TAB_POST:AddCard("Post / Shove (Level 40 Unlock Bypass)")
 UI_Controls.Post_Toggle = AddToggle(TAB_POST, postCard, "Enable Post / Shove (Unlocks Post Now)", Engine.Config.Post.Enabled, function(v)
 Engine.Config.Post.Enabled = v
 end)
-UI_Controls.Post_KeyPicker = AddKeybind(TAB_POST, postCard, "Manual Post / Shove Key", Engine.Config.Post.Key, function() return Engine.Config.Post.Mode end, function(key, active)
+UI_Controls.Post_KeyPicker = AddKeybind(TAB_POST, postCard, "Manual Post / Shove Key", Engine.Config.Post.Key, "Toggle", function(key, active)
 Engine.Config.Post.Key = key
 Engine.Config.Post.Active = active
 end)
-UI_Controls.Post_ModeDropdown = TAB_POST:AddDropdown(postCard, "Post Key Mode", {"Hold", "Toggle"}, Engine.Config.Post.Mode, function(mode)
-Engine.Config.Post.Mode = mode
-end)
-UI_Controls.Post_AutoToggle = AddToggle(TAB_POST, postCard, "Auto-Shove (Auto Post Near Opponents)", Engine.Config.Post.AutoShove, function(v)
+UI_Controls.Post_AutoToggle = AddToggle(TAB_POST, postCard, "Auto-Shove (Always Post While Ball In Hand)", Engine.Config.Post.AutoShove, function(v)
 Engine.Config.Post.AutoShove = v
 end)
 UI_Controls.Post_FaceToggle = AddToggle(TAB_POST, postCard, "Auto-Face Opponent (Shove Assist)", Engine.Config.Post.AutoFace, function(v)
@@ -2429,14 +2473,19 @@ end)
 UI_Controls.Post_RangeSlider = TAB_POST:AddSlider(postCard, "Auto-Shove Range", 3, 15, Engine.Config.Post.AutoRange, 0, " studs", function(v)
 Engine.Config.Post.AutoRange = v
 end)
-UI_Controls.Post_FastToggle = AddToggle(TAB_POST, postCard, "Fast Shove (Bigger Shove Hitbox)", Engine.Config.Post.FastShove, function(v)
-Engine.Config.Post.FastShove = v
-if not v then DestroyShoveBox() end
+UI_Controls.Post_DashToggle = AddToggle(TAB_POST, postCard, "Shove Dash (Auto-Close Distance)", Engine.Config.Post.AutoDash, function(v)
+Engine.Config.Post.AutoDash = v
 end)
-UI_Controls.Post_BoxSlider = TAB_POST:AddSlider(postCard, "Shove Hitbox Size (Bigger = Faster Shove)", 3, 12, Engine.Config.Post.ShoveBoxSize, 1, " studs", function(v)
-Engine.Config.Post.ShoveBoxSize = v
+UI_Controls.Post_DashSlider = TAB_POST:AddSlider(postCard, "Shove Dash Speed", 4, 40, Engine.Config.Post.DashSpeed, 0, " studs/s", function(v)
+Engine.Config.Post.DashSpeed = v
 end)
-TAB_POST:AddTip(postCard, "Bypasses the Level 40 Post ability lock, auto-triggers shove near opponents, and enlarges your shove hitbox so contact happens faster.", false)
+UI_Controls.Post_PulseToggle = AddToggle(TAB_POST, postCard, "Repeated Shove (Re-Contact Pulse)", Engine.Config.Post.PulseShove, function(v)
+Engine.Config.Post.PulseShove = v
+end)
+UI_Controls.Post_PulseSlider = TAB_POST:AddSlider(postCard, "Shove Re-Contact Interval", 0.25, 2.0, Engine.Config.Post.PulseInterval, 2, "s", function(v)
+Engine.Config.Post.PulseInterval = v
+end)
+TAB_POST:AddTip(postCard, "Bypasses the Level 40 Post lock, stays posting with the ball, locks onto nearby opponents, auto-dashes into shove range and re-contacts to shove repeatedly.", false)
 local reachCard = TAB_REACH:AddCard("Active Touch Stream Steal Reach")
 UI_Controls.Reach_Toggle = AddToggle(TAB_REACH, reachCard, "Enable High-Efficiency Steal Reach", Engine.Config.StealReach.Enabled, function(v)
 Engine.Config.StealReach.Enabled = v
@@ -2481,7 +2530,7 @@ end)
 UI_Controls.Lock_SpeedSlider = TAB_LOCK:AddSlider(lockCard, "Jitter / Pulse Interval (Speed)", 0.01, 0.25, Engine.Config.ShiftLock.Interval, 2, "s", function(v)
 Engine.Config.ShiftLock.Interval = v
 end)
-UI_Controls.Lock_AngleSlider = TAB_LOCK:AddSlider(lockCard, "Jitter Angle / Direction", 5, 90, Engine.Config.ShiftLock.JitterAngle, 0, "Â°", function(v)
+UI_Controls.Lock_AngleSlider = TAB_LOCK:AddSlider(lockCard, "Jitter Angle / Direction", 5, 90, Engine.Config.ShiftLock.JitterAngle, 0, " deg", function(v)
 Engine.Config.ShiftLock.JitterAngle = v
 end)
 local dtcCard = TAB_LOCK:AddCard("Auto DTC (Direct-To-Chest) & Dribble Tech")
