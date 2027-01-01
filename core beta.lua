@@ -412,27 +412,31 @@ end
 local CachedShootRemotes = {}
 local function FindShootRemotes()
 if #CachedShootRemotes > 0 then return CachedShootRemotes end
-local knitPackages = ReplicatedStorage:FindFirstChild("Packages")
-if knitPackages and knitPackages:FindFirstChild("Knit") then
-local knit = knitPackages.Knit
-if knit:FindFirstChild("Services") then
-for _, s in ipairs(knit.Services:GetChildren()) do
-local re = s:FindFirstChild("RE")
-if re then
-for _, remote in ipairs(re:GetChildren()) do
-local rName = remote.Name:lower()
-if rName:find("shoot") or rName:find("shot") or rName:find("release") then
+local knit = ReplicatedStorage:FindFirstChild("Packages") and ReplicatedStorage.Packages:FindFirstChild("Knit")
+local services = knit and knit:FindFirstChild("Services")
+if services then
+local control = services:FindFirstChild("ControlService")
+local re = control and control:FindFirstChild("RE")
+local releaseRemote = re and re:FindFirstChild("Shoot")
+if releaseRemote then
+table.insert(CachedShootRemotes, releaseRemote)
+return CachedShootRemotes
+end
+for _, s in ipairs(services:GetChildren()) do
+local sre = s:FindFirstChild("RE")
+if sre then
+for _, remote in ipairs(sre:GetChildren()) do
+if remote.Name:lower() == "shoot" then
 table.insert(CachedShootRemotes, remote)
 end
 end
 end
 end
-end
+if #CachedShootRemotes > 0 then return CachedShootRemotes end
 end
 for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
 if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
-local rName = obj.Name:lower()
-if rName == "shoot" or rName == "shot" or rName == "shooting" or rName == "releaseshot" then
+if obj.Name:lower() == "shoot" then
 if not table.find(CachedShootRemotes, obj) then
 table.insert(CachedShootRemotes, obj)
 end
@@ -737,25 +741,12 @@ return true
 end
 return false
 end
-local function ForceHideShootingMeter()
-local shooting, bar = AG_GetShootingGui()
-if not shooting then return end
-if shooting.Visible then
-pcall(function() shooting.Visible = false end)
-end
-if bar then
-pcall(function()
-bar.Size = UDim2.fromScale(0, 0)
-end)
-end
-end
 local function BeginPostShotSuppression()
 AutoGreenState.SuppressActive = true
 AutoGreenState.SuppressBallLeft = false
 AutoGreenState.SuppressStart = os.clock()
 AutoGreenState.SuppressDeadline = os.clock() + 3.0
 AutoGreenState.ShotActive = false
-ForceHideShootingMeter()
 end
 local function EndPostShotSuppression()
 AutoGreenState.SuppressActive = false
@@ -763,41 +754,21 @@ AutoGreenState.SuppressBallLeft = false
 AutoGreenState.SuppressStart = 0
 AutoGreenState.SuppressDeadline = 0
 end
-local function TriggerDirectMeterFill(fillPower)
-if not Engine.Config.AutoGreen.DirectMeterFill then return end
+local function ApplyReleaseMeterPower(power)
+power = power or Engine.Config.AutoGreen.ShotPower or 1.0
+if power < 1 then
+power = math.min(1, power + 0.001)
+end
 local _, bar = AG_GetShootingGui()
 if not bar then return end
 pcall(function()
-fillPower = fillPower or 1.0
-bar:TweenSize(UDim2.fromScale(1, fillPower), Enum.EasingDirection.Out, Enum.EasingStyle.Linear, Engine.Config.AutoGreen.TweenTime, true)
-bar.Size = UDim2.fromScale(1, fillPower)
+local target = UDim2.fromScale(1, power)
+local tw = TweenService:Create(bar, TweenInfo.new(0.001), { Size = target })
+tw:Play()
+bar.Size = target
 end)
 end
-local function ExecuteShotRelease()
-local now = os.clock()
-if (now - AutoGreenState.LastRelease) < 0.12 then return end
-AutoGreenState.LastRelease = now
-AutoGreenState.ShotActive = false
-if AutoGreenState.GameFired or AutoGreenState.SuppressActive or not IsBallInHand() then
-BeginPostShotSuppression()
-return
-end
-local finalPower = AutoGreenState.PendingPower or Engine.Config.AutoGreen.ShotPower
-local shotFired = false
-if Engine.Config.AutoGreen.UseKnitRemote then
-for _, rem in ipairs(FindShootRemotes()) do
-pcall(function()
-if rem:IsA("RemoteEvent") then
-rem:FireServer(finalPower)
-shotFired = true
-elseif rem:IsA("RemoteFunction") then
-rem:InvokeServer(finalPower)
-shotFired = true
-end
-end)
-end
-end
-if Engine.Config.AutoGreen.AutoReleaseInput and not shotFired then
+local function SendShootKeyRelease()
 pcall(function()
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
@@ -806,11 +777,50 @@ VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonX, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonA, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
 end)
-shotFired = true
 end
-if shotFired then
+local function IsShootReleaseInput(input)
+if input.KeyCode == Enum.KeyCode.E then return true end
+if input.UserInputType == Enum.UserInputType.MouseButton1 then return true end
+if GamepadShootKeyCodes[input.KeyCode] then return true end
+return false
+end
+local function HandlePhysicalShootRelease()
+if not AutoGreenState.ShotActive then return end
+if AutoGreenState.SuppressActive or AutoGreenState.GameFired then return end
+local power = AutoGreenState.PendingPower or Engine.Config.AutoGreen.ShotPower
+AutoGreenState.ShotActive = false
+task.delay(0.045, function() ApplyReleaseMeterPower(power) end)
 BeginPostShotSuppression()
 end
+local function ExecuteShotRelease()
+local now = os.clock()
+if (now - AutoGreenState.LastRelease) < 0.12 then return end
+AutoGreenState.LastRelease = now
+if AutoGreenState.GameFired or AutoGreenState.SuppressActive or not IsBallInHand() then
+AutoGreenState.ShotActive = false
+BeginPostShotSuppression()
+return
+end
+local finalPower = AutoGreenState.PendingPower or Engine.Config.AutoGreen.ShotPower
+AutoGreenState.ShotActive = false
+if Engine.Config.AutoGreen.AutoReleaseInput then
+task.delay(0.045, function() ApplyReleaseMeterPower(finalPower) end)
+SendShootKeyRelease()
+BeginPostShotSuppression()
+return
+end
+if Engine.Config.AutoGreen.UseKnitRemote then
+for _, rem in ipairs(FindShootRemotes()) do
+pcall(function()
+if rem:IsA("RemoteEvent") then
+rem:FireServer(finalPower)
+elseif rem:IsA("RemoteFunction") then
+rem:InvokeServer(finalPower)
+end
+end)
+end
+end
+BeginPostShotSuppression()
 end
 local function StartShotTiming()
 if not Engine.Config.AutoGreen.Enabled then return end
@@ -828,7 +838,6 @@ AutoGreenState.PendingPower = power
 AutoGreenState.GameFired = false
 AutoGreenState.ShotActive = true
 AutoGreenState.TargetReleaseTime = os.clock() + (Engine.Config.AutoGreen.ShotDelayMs / 1000)
-TriggerDirectMeterFill(power)
 end
 local function HookMobileShootButton()
 pcall(function()
@@ -865,7 +874,6 @@ AutoGreenState.ShootingFrame = shooting
 AutoGreenState.ShootSignalConn = shooting:GetPropertyChangedSignal("Visible"):Connect(function()
 if shooting.Visible == true then
 if AutoGreenState.SuppressActive then
-pcall(function() shooting.Visible = false end)
 return
 end
 StartShotTiming()
@@ -885,6 +893,12 @@ if isControllerShoot or (isKbmShoot and not gp) then
 StartShotTiming()
 end
 end))
+table.insert(Engine.Connections, UserInputService.InputEnded:Connect(function(input, gp)
+if not Engine.Config.AutoGreen.Enabled then return end
+if IsShootReleaseInput(input) then
+HandlePhysicalShootRelease()
+end
+end))
 table.insert(Engine.Connections, UserInputService.InputChanged:Connect(function(input, gp)
 if not Engine.Config.AutoGreen.Enabled then return end
 if input.KeyCode == Enum.KeyCode.ButtonR2 then
@@ -896,6 +910,7 @@ StartShotTiming()
 end
 elseif z < 0.15 then
 AutoGreenState.RtWasDown = false
+HandlePhysicalShootRelease()
 end
 end
 end))
@@ -923,15 +938,11 @@ if AutoGreenState.SuppressActive then
 local hasBall = IsBallInHand()
 if not hasBall then
 AutoGreenState.SuppressBallLeft = true
-elseif AutoGreenState.SuppressBallLeft or (now - AutoGreenState.SuppressStart) >= 0.7 then
+elseif AutoGreenState.SuppressBallLeft or (now - AutoGreenState.SuppressStart) >= 1.4 then
 EndPostShotSuppression()
 end
-if AutoGreenState.SuppressActive then
-if now >= AutoGreenState.SuppressDeadline then
+if AutoGreenState.SuppressActive and now >= AutoGreenState.SuppressDeadline then
 EndPostShotSuppression()
-else
-ForceHideShootingMeter()
-end
 end
 end
 if AutoGreenState.ShotActive and now >= AutoGreenState.TargetReleaseTime then
