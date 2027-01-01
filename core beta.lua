@@ -1,2137 +1,1432 @@
--- // ==============================================================================
--- // CORE BASKETBALL LEGENDS #1 [V4.4 ROUNDED CAPSULE & AUTO SHIFTLOCK EDITION]
--- // CAPSULE-ROUNDED TOGGLES + AUTO/RAPID SHIFTLOCK + SPEED INTERVAL PULSE
--- // 7 LIVE THEMES + 3D DEPTH BUTTONS + 320MS AUTO-GREEN + BYPASS ENGINE
--- // ==============================================================================
-assert(Drawing, "Host environment does not support the Drawing API.")
-
--- // Services
 local cloneref = cloneref or function(o) return o end
 local Players = cloneref(game:GetService("Players"))
 local RunService = cloneref(game:GetService("RunService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
+local TweenService = cloneref(game:GetService("TweenService"))
 local Workspace = cloneref(game:GetService("Workspace"))
 local Lighting = cloneref(game:GetService("Lighting"))
 local HttpService = cloneref(game:GetService("HttpService"))
 local Stats = cloneref(game:GetService("Stats"))
 local VirtualInputManager = cloneref(game:GetService("VirtualInputManager"))
-
+local ReplicatedStorage = cloneref(game:GetService("ReplicatedStorage"))
+local TeleportService = cloneref(game:GetService("TeleportService"))
+local CoreGui = cloneref(game:GetService("CoreGui"))
+local CollectionService = cloneref(game:GetService("CollectionService"))
 local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	task.wait()
+	LocalPlayer = Players.LocalPlayer
+end
 local Camera = Workspace.CurrentCamera
-
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	Camera = Workspace.CurrentCamera
 end)
-
--- // Cleanup Previous Instances & Leftover Blurs
-if shared._InternalCoreInstance then
-	pcall(function()
-		shared._InternalCoreInstance:Destroy()
-	end)
+local ScreenGui = nil
+local NotifGui = nil
+local KeybindHudGui = nil
+local Hub = nil
+if shared._InternalCoreInstance and type(shared._InternalCoreInstance.Unload) == "function" then
+	pcall(function() shared._InternalCoreInstance:Unload() end)
 end
-
-pcall(function()
-	for _, child in ipairs(Lighting:GetChildren()) do
-		if child.Name == "CoreSplashBlur" then
-			child:Destroy()
-		end
+local function GetSafeGuiParent()
+	local parent = nil
+	pcall(function()
+		if gethui then parent = gethui()
+		elseif CoreGui then parent = CoreGui
+		else parent = LocalPlayer:FindFirstChildOfClass("PlayerGui") end
+	end)
+	return parent
+end
+local GamepadButtonNames = {
+	[Enum.KeyCode.ButtonA] = "A",
+	[Enum.KeyCode.ButtonB] = "B",
+	[Enum.KeyCode.ButtonX] = "X",
+	[Enum.KeyCode.ButtonY] = "Y",
+	[Enum.KeyCode.ButtonR1] = "RB",
+	[Enum.KeyCode.ButtonL1] = "LB",
+	[Enum.KeyCode.ButtonR2] = "RT",
+	[Enum.KeyCode.ButtonL2] = "LT",
+	[Enum.KeyCode.ButtonR3] = "RS",
+	[Enum.KeyCode.ButtonL3] = "LS",
+	[Enum.KeyCode.ButtonStart] = "Start",
+	[Enum.KeyCode.ButtonSelect] = "Select",
+	[Enum.KeyCode.DPadUp] = "D-Up",
+	[Enum.KeyCode.DPadDown] = "D-Down",
+	[Enum.KeyCode.DPadLeft] = "D-Left",
+	[Enum.KeyCode.DPadRight] = "D-Right",
+}
+local function FormatKeyName(key)
+	if not key or key == Enum.KeyCode.None then return "None" end
+	if GamepadButtonNames[key] then
+		return GamepadButtonNames[key]
 	end
-end)
-
-local PERFECT_GREEN_BASE_MS = 320 -- 100% baseline = 320ms exact
-
--- // ==============================================================================
--- // COLOR THEME PALETTES DEFINITIONS
--- // ==============================================================================
+	return key.Name
+end
+local function IsGamepadInputType(inputType)
+	if not inputType then return false end
+	local name = inputType.Name
+	return name:find("Gamepad") ~= nil
+end
+local GamepadShootKeyCodes = {
+	[Enum.KeyCode.ButtonR2] = true,
+	[Enum.KeyCode.ButtonX] = true,
+	[Enum.KeyCode.ButtonA] = true,
+	[Enum.KeyCode.ButtonR1] = true,
+}
 local Themes = {
 	["Neon Indigo (Default)"] = {
 		Accent = Color3.fromRGB(99, 102, 241),
-		AccentLight = Color3.fromRGB(199, 210, 254),
+		AccentLight = Color3.fromRGB(167, 139, 250),
 		AccentCyan = Color3.fromRGB(125, 211, 252),
-		CardBorder = Color3.fromRGB(36, 36, 54),
-		Border = Color3.fromRGB(55, 55, 82),
-		Highlight = Color3.fromRGB(140, 145, 255)
+		CardBg = Color3.fromRGB(18, 18, 28),
+		CardBorder = Color3.fromRGB(38, 38, 58),
+		Border = Color3.fromRGB(60, 60, 90)
 	},
 	["Cyber Cyan"] = {
 		Accent = Color3.fromRGB(6, 182, 212),
 		AccentLight = Color3.fromRGB(165, 243, 252),
 		AccentCyan = Color3.fromRGB(103, 232, 249),
-		CardBorder = Color3.fromRGB(22, 45, 58),
-		Border = Color3.fromRGB(35, 78, 100),
-		Highlight = Color3.fromRGB(34, 211, 238)
+		CardBg = Color3.fromRGB(14, 22, 30),
+		CardBorder = Color3.fromRGB(24, 48, 62),
+		Border = Color3.fromRGB(35, 78, 100)
 	},
 	["Crimson Red"] = {
 		Accent = Color3.fromRGB(239, 68, 68),
 		AccentLight = Color3.fromRGB(254, 202, 202),
 		AccentCyan = Color3.fromRGB(252, 165, 165),
-		CardBorder = Color3.fromRGB(55, 25, 30),
-		Border = Color3.fromRGB(90, 35, 45),
-		Highlight = Color3.fromRGB(248, 113, 113)
+		CardBg = Color3.fromRGB(28, 16, 20),
+		CardBorder = Color3.fromRGB(58, 26, 32),
+		Border = Color3.fromRGB(90, 35, 45)
 	},
 	["Toxic Emerald"] = {
 		Accent = Color3.fromRGB(16, 185, 129),
 		AccentLight = Color3.fromRGB(167, 243, 208),
 		AccentCyan = Color3.fromRGB(110, 231, 183),
-		CardBorder = Color3.fromRGB(20, 48, 38),
-		Border = Color3.fromRGB(32, 85, 62),
-		Highlight = Color3.fromRGB(52, 211, 153)
+		CardBg = Color3.fromRGB(14, 26, 22),
+		CardBorder = Color3.fromRGB(24, 52, 40),
+		Border = Color3.fromRGB(32, 85, 62)
 	},
 	["Royal Purple"] = {
 		Accent = Color3.fromRGB(168, 85, 247),
 		AccentLight = Color3.fromRGB(233, 213, 255),
 		AccentCyan = Color3.fromRGB(216, 180, 254),
-		CardBorder = Color3.fromRGB(48, 28, 62),
-		Border = Color3.fromRGB(80, 42, 105),
-		Highlight = Color3.fromRGB(192, 132, 252)
+		CardBg = Color3.fromRGB(24, 16, 32),
+		CardBorder = Color3.fromRGB(52, 30, 68),
+		Border = Color3.fromRGB(80, 42, 105)
 	},
 	["Sunset Amber"] = {
 		Accent = Color3.fromRGB(245, 158, 11),
 		AccentLight = Color3.fromRGB(254, 243, 199),
 		AccentCyan = Color3.fromRGB(252, 211, 77),
-		CardBorder = Color3.fromRGB(52, 40, 20),
-		Border = Color3.fromRGB(90, 68, 25),
-		Highlight = Color3.fromRGB(251, 191, 36)
+		CardBg = Color3.fromRGB(28, 22, 14),
+		CardBorder = Color3.fromRGB(56, 42, 22),
+		Border = Color3.fromRGB(90, 68, 25)
 	},
 	["Monochrome Stealth"] = {
 		Accent = Color3.fromRGB(220, 220, 230),
 		AccentLight = Color3.fromRGB(255, 255, 255),
 		AccentCyan = Color3.fromRGB(180, 180, 195),
-		CardBorder = Color3.fromRGB(38, 38, 42),
-		Border = Color3.fromRGB(68, 68, 76),
-		Highlight = Color3.fromRGB(240, 240, 245)
+		CardBg = Color3.fromRGB(20, 20, 24),
+		CardBorder = Color3.fromRGB(42, 42, 48),
+		Border = Color3.fromRGB(68, 68, 76)
 	}
 }
-
 local Engine = {
 	Active = true,
 	Loaded = false,
-	Drawings = {},
-	Tweens = {},
-	Notifications = {},
 	Connections = {},
-	UIElements = {},
 	ActiveConfigName = "Default",
 	ActiveThemeName = "Neon Indigo (Default)",
 	FPS = 60,
 	Ping = 0,
+	PingSeconds = 0.05,
+	BallCache = {},
+	HoopCache = {},
+	OriginalBallData = {},
+	OriginalArmData = {},
+	PhantomGuardHitboxes = {},
+	HasBall = false,
+	OriginalLighting = {
+		GlobalShadows = Lighting.GlobalShadows,
+		FogEnd = Lighting.FogEnd,
+		Brightness = Lighting.Brightness,
+	},
 	Config = {
 		AutoGreen = {
 			Enabled = true,
-			ShotPercent = 100,
+			DirectMeterFill = true,
+			UseKnitRemote = true,
+			AutoReleaseInput = true,
+			CycleShotQuality = false,
+			TweenTime = 0.001,
+			ShotPower = 1.0,
+			ShotDelayMs = 265,
+		},
+		AutoGuard = {
+			Enabled = false,
+			Key = Enum.KeyCode.G,
+			Mode = "Toggle",
+			Active = false,
+			GuardDistance = 3.0,
+			PredictionTime = 0.14,
+			MaxRange = 42,
+			AutoFContest = true,
+			AutoJumpBlock = true,
+			SmartHoopCutoff = true,
+			DefensiveStanceLock = true,
+			AntiAnkleBreak = true,
+			BypassMode = "Legit",
+			SpeedBoost = 1.45,
+			LegitSpeed = 18.0,
+		},
+		GuardHitbox = {
+			Enabled = false,
+			Size = 8,
+			TargetPart = "HumanoidRootPart",
+			Transparency = 0.6,
+		},
+		ReboundSteal = {
+			Enabled = false,
+			Key = Enum.KeyCode.T,
+			OffsetDistance = 2.0,
+		},
+		PostAimbot = {
+			Enabled = false,
+			Key = Enum.KeyCode.P,
+			Mode = "Hold",
+			Active = false,
+			ActivationDistance = 12,
+		},
+		StealReach = {
+			Enabled = false,
+			Key = Enum.KeyCode.R,
+			Multiplier = 3.2,
+			ActiveTouchAssist = true,
+		},
+		BallMods = {
+			HitboxEnabled = false,
+			BallScale = 3.5,
+			VisualScaling = true,
+			HitboxTransparency = 0.0,
+		},
+		AutoDTC = {
+			Enabled = true,
+			Mode = "Direct-To-Chest",
+			SpeedMultiplier = 1.45,
+			Interval = 0.08,
 		},
 		Movement = {
 			Enabled = false,
 			ToggleKey = Enum.KeyCode.V,
-			SpeedMultiplier = 2.0,
-			Interval = 0.02, -- Delay between velocity applications (in seconds)
+			SpeedMultiplier = 1.6,
+			Interval = 0.02,
 			BypassMethod = "CFrame",
 		},
 		ShiftLock = {
 			Enabled = false,
-			Mode = "Continuous", -- "Continuous", "Rapid Pulse", "Jitter Dribble"
-			Interval = 0.05,     -- in seconds
-			JitterAngle = 25,    -- degrees
+			OnlyOnBall = true,
+			Mode = "Continuous",
+			Interval = 0.05,
+			JitterAngle = 25,
+		},
+		Optimizer = {
+			RemoveGoalEffects = true,
+			RemoveParticles = false,
+			RemovePostEffects = false,
+			UltraFPSBoost = false,
+			RemoveTextures = false,
 		},
 		UI = {
 			MenuKey = Enum.KeyCode.RightShift,
+			GamepadMenuKey = Enum.KeyCode.DPadLeft,
+			KeybindHUD = true,
 			Accent = Themes["Neon Indigo (Default)"].Accent,
 			AccentLight = Themes["Neon Indigo (Default)"].AccentLight,
 			AccentCyan = Themes["Neon Indigo (Default)"].AccentCyan,
-			Background = Color3.fromRGB(10, 10, 15),
-			Sidebar = Color3.fromRGB(14, 14, 20),
-			CardBg = Color3.fromRGB(18, 18, 26),
+			CardBg = Themes["Neon Indigo (Default)"].CardBg,
 			CardBorder = Themes["Neon Indigo (Default)"].CardBorder,
-			Border = Themes["Neon Indigo (Default)"].Border,
-			Text = Color3.fromRGB(255, 255, 255),
-			SubText = Color3.fromRGB(186, 198, 222),
-			Success = Color3.fromRGB(52, 211, 153),
-			Warning = Color3.fromRGB(251, 191, 36),
-			Error = Color3.fromRGB(251, 113, 133),
-			Shadow = Color3.fromRGB(6, 6, 9),
+			Border = Themes["Neon Indigo (Default)"].Border
 		}
 	}
 }
 shared._InternalCoreInstance = Engine
-
--- // Helper: Drawing Instantiator
-local function NewDraw(drawType, props)
-	local draw = Drawing.new(drawType)
-	for k, v in pairs(props or {}) do
-		pcall(function() draw[k] = v end)
-	end
-	table.insert(Engine.Drawings, draw)
-	return draw
-end
-
-local function IsInBounds(pos, min, size)
-	return (pos.X >= min.X) and (pos.X <= (min.X + size.X)) and (pos.Y >= min.Y) and (pos.Y <= (min.Y + size.Y))
-end
-
--- // ==============================================================================
--- // HIGH PERFORMANCE TWEEN & EASING ENGINE
--- // ==============================================================================
-local TweenEngine = {}
-
-local function Lerp(a, b, t) return a + (b - a) * t end
-local function ColorLerp(c1, c2, t)
-	return Color3.new(Lerp(c1.R, c2.R, t), Lerp(c1.G, c2.G, t), Lerp(c1.B, c2.B, t))
-end
-
-local Easing = {
-	Linear = function(t) return t end,
-	EaseOutQuad = function(t) return 1 - (1 - t) * (1 - t) end,
-	EaseInQuad = function(t) return t * t end,
-	EaseOutCubic = function(t) return 1 - (1 - t) ^ 3 end,
-	EaseOutBack = function(t)
-		local c1 = 1.70158
-		local c3 = c1 + 1
-		return 1 + c3 * ((t - 1) ^ 3) + c1 * ((t - 1) ^ 2)
-	end,
-	EaseInOutQuad = function(t)
-		return t < 0.5 and 2 * t * t or 1 - ((-2 * t + 2) ^ 2) / 2
-	end
+local UI_Controls = {}
+local KeybindRegistry = {}
+local ThemeRegistry = {
+	Accents = {},
+	AccentLights = {},
+	AccentCyans = {},
+	CardBgs = {},
+	CardBorders = {},
+	Borders = {}
 }
-
-function TweenEngine:Create(duration, easingFunc, callback, onComplete)
-	local tw = {
-		Duration = duration or 0.25,
-		Easing = easingFunc or Easing.EaseOutQuad,
-		Callback = callback,
-		OnComplete = onComplete,
-		StartTime = os.clock(),
-	}
-	table.insert(Engine.Tweens, tw)
-	return tw
+local function RegisterThemedElement(element, propType, propertyName)
+	propertyName = propertyName or (element:IsA("UIStroke") and "Color" or element:IsA("TextLabel") and "TextColor3" or "BackgroundColor3")
+	table.insert(ThemeRegistry[propType], { Element = element, Property = propertyName })
 end
-
-table.insert(Engine.Connections, RunService.RenderStepped:Connect(function(dt)
-	local now = os.clock()
-	Engine.FPS = math.floor(1 / math.max(dt, 0.001))
-	pcall(function()
-		local networkStats = Stats:FindFirstChild("PerformanceStats")
-		if networkStats and networkStats:FindFirstChild("Ping") then
-			Engine.Ping = math.floor(networkStats.Ping:GetValue())
-		end
-	end)
-
-	for i = #Engine.Tweens, 1, -1 do
-		local tw = Engine.Tweens[i]
-		local elapsed = now - tw.StartTime
-		local progress = math.clamp(elapsed / tw.Duration, 0, 1)
-		local easedProgress = tw.Easing(progress)
-
-		if tw.Callback then pcall(tw.Callback, easedProgress, progress) end
-		if progress >= 1 then
-			if tw.OnComplete then pcall(tw.OnComplete) end
-			table.remove(Engine.Tweens, i)
-		end
-	end
-end))
-
--- // ==============================================================================
--- // TOAST NOTIFICATIONS (HD STACK)
--- // ==============================================================================
-local NotificationManager = {}
-
-function NotificationManager:Notify(title, message, duration, nType)
-	duration = duration or 2.8
-	local notifColor = Engine.Config.UI.Accent
-	if nType == "Success" then notifColor = Engine.Config.UI.Success
-	elseif nType == "Warning" then notifColor = Engine.Config.UI.Warning
-	elseif nType == "Error" then notifColor = Engine.Config.UI.Error end
-
-	local notifSize = Vector2.new(290, 70)
-	local screenW = Camera.ViewportSize.X
-	local offscreenX = screenW + 50
-
-	local notif = {
-		Title = title or "SYSTEM",
-		Message = message or "",
-		Duration = duration,
-		StartTime = os.clock(),
-		Color = notifColor,
-		CurrentX = offscreenX,
-		TargetY = 0,
-		CurrentY = 0,
-		Closing = false,
-		Drawings = {}
-	}
-
-	notif.Drawings.Glow = NewDraw("Square", {
-		Filled = false, Thickness = 2, Color = notifColor,
-		Size = notifSize + Vector2.new(2, 2), Position = Vector2.new(offscreenX, 0), Visible = true, ZIndex = 80
-	})
-	notif.Drawings.Bg = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.CardBg,
-		Size = notifSize, Position = Vector2.new(offscreenX, 0), Visible = true, ZIndex = 81
-	})
-	notif.Drawings.SideBar = NewDraw("Square", {
-		Filled = true, Color = notifColor,
-		Size = Vector2.new(5, notifSize.Y), Position = Vector2.new(offscreenX, 0), Visible = true, ZIndex = 82
-	})
-	notif.Drawings.ProgressBar = NewDraw("Square", {
-		Filled = true, Color = notifColor,
-		Size = Vector2.new(notifSize.X - 5, 3), Position = Vector2.new(offscreenX + 5, notifSize.Y - 3), Visible = true, ZIndex = 83
-	})
-	notif.Drawings.Title = NewDraw("Text", {
-		Text = string.upper(notif.Title), Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.Text, Position = Vector2.new(offscreenX + 16, 12), Visible = true, ZIndex = 84
-	})
-	notif.Drawings.Message = NewDraw("Text", {
-		Text = notif.Message, Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.SubText, Position = Vector2.new(offscreenX + 16, 36), Visible = true, ZIndex = 84
-	})
-
-	local targetX = screenW - 310
-	TweenEngine:Create(0.35, Easing.EaseOutBack, function(t)
-		notif.CurrentX = Lerp(offscreenX, targetX, t)
-	end)
-
-	function notif:Destroy()
-		for _, d in pairs(self.Drawings) do
-			pcall(function() d.Visible = false; d:Remove() end)
-		end
-	end
-
-	function notif:Close()
-		if self.Closing then return end
-		self.Closing = true
-		local startX = self.CurrentX
-		TweenEngine:Create(0.22, Easing.EaseOutQuad, function(t)
-			self.CurrentX = Lerp(startX, screenW + 50, t)
-		end, function()
-			self:Destroy()
-		end)
-	end
-
-	table.insert(Engine.Notifications, notif)
-end
-
-local function UpdateNotificationStack()
-	local screenW = Camera.ViewportSize.X
-	local screenH = Camera.ViewportSize.Y
-	local startY = screenH - 95
-	local now = os.clock()
-
-	for i = #Engine.Notifications, 1, -1 do
-		local notif = Engine.Notifications[i]
-		local elapsed = now - notif.StartTime
-		if elapsed > notif.Duration and not notif.Closing then notif:Close() end
-		if notif.Closing and notif.CurrentX >= screenW + 40 then
-			table.remove(Engine.Notifications, i)
-		end
-	end
-
-	for index, notif in ipairs(Engine.Notifications) do
-		local desiredY = startY - ((index - 1) * 80)
-		if notif.CurrentY == 0 then notif.CurrentY = desiredY end
-		notif.CurrentY = Lerp(notif.CurrentY, desiredY, 0.25)
-
-		local pos = Vector2.new(notif.CurrentX, notif.CurrentY)
-		local elapsed = now - notif.StartTime
-		local lifeRatio = math.clamp(1 - (elapsed / notif.Duration), 0, 1)
-
-		notif.Drawings.Glow.Position = pos - Vector2.new(1, 1)
-		notif.Drawings.Bg.Position = pos
-		notif.Drawings.SideBar.Position = pos
-		notif.Drawings.ProgressBar.Position = pos + Vector2.new(5, 67)
-		notif.Drawings.ProgressBar.Size = Vector2.new((290 - 5) * lifeRatio, 3)
-		notif.Drawings.Title.Position = pos + Vector2.new(16, 12)
-		notif.Drawings.Message.Position = pos + Vector2.new(16, 36)
-	end
-end
-
-table.insert(Engine.Connections, RunService.RenderStepped:Connect(UpdateNotificationStack))
-
--- // ==============================================================================
--- // AMBIENT PARTICLE BACKGROUND MATRIX
--- // ==============================================================================
-local BackgroundMatrix = {
-	Particles = {},
-	Lines = {},
-	Count = 14,
-	LineCount = 8
+local CoreThemeMap = {
+	["Neon Indigo (Default)"] = "Neon Indigo",
+	["Cyber Cyan"] = "Cyber Cyan",
+	["Crimson Red"] = "Crimson Red",
+	["Toxic Emerald"] = "Toxic Emerald",
+	["Royal Purple"] = "Royal Purple",
+	["Sunset Amber"] = "Sunset Amber",
+	["Monochrome Stealth"] = "Monochrome Stealth",
 }
-
-function BackgroundMatrix:Init()
-	for i = 1, self.Count do
-		local p = {
-			Draw = NewDraw("Circle", {
-				Filled = true,
-				Radius = (i % 3 == 0) and 2.5 or 1.5,
-				Color = (i % 2 == 0) and Engine.Config.UI.Accent or Engine.Config.UI.AccentCyan,
-				Transparency = 0.45,
-				Visible = false,
-				ZIndex = 3
-			}),
-			RelX = math.random(190, 660),
-			RelY = math.random(60, 510),
-			VX = (math.random(-15, 15) / 10),
-			VY = (math.random(-15, 15) / 10),
-			Pulse = math.random() * math.pi
-		}
-		if p.VX == 0 then p.VX = 0.8 end
-		if p.VY == 0 then p.VY = 0.8 end
-		table.insert(self.Particles, p)
-	end
-
-	for i = 1, self.LineCount do
-		local l = NewDraw("Line", {
-			Thickness = 1,
-			Color = Engine.Config.UI.CardBorder,
-			Transparency = 0.25,
-			Visible = false,
-			ZIndex = 3
-		})
-		table.insert(self.Lines, l)
-	end
-end
-
-function BackgroundMatrix:Update(winPos, winSize, isVisible)
-	if not isVisible then
-		for _, p in ipairs(self.Particles) do p.Draw.Visible = false end
-		for _, l in ipairs(self.Lines) do l.Visible = false end
-		return
-	end
-
-	local minX, maxX = 185, winSize.X - 10
-	local minY, maxY = 56, winSize.Y - 10
-
-	for _, p in ipairs(self.Particles) do
-		p.RelX = p.RelX + p.VX * 0.4
-		p.RelY = p.RelY + p.VY * 0.4
-		p.Pulse = p.Pulse + 0.03
-
-		if p.RelX < minX then p.RelX = maxX elseif p.RelX > maxX then p.RelX = minX end
-		if p.RelY < minY then p.RelY = maxY elseif p.RelY > maxY then p.RelY = minY end
-
-		p.Draw.Position = winPos + Vector2.new(p.RelX, p.RelY)
-		p.Draw.Transparency = 0.35 + (math.sin(p.Pulse) * 0.25)
-		p.Draw.Visible = true
-	end
-
-	local lineIdx = 1
-	for i = 1, #self.Particles do
-		for j = i + 1, #self.Particles do
-			if lineIdx <= self.LineCount then
-				local p1 = self.Particles[i]
-				local p2 = self.Particles[j]
-				local dist = math.sqrt((p1.RelX - p2.RelX)^2 + (p1.RelY - p2.RelY)^2)
-				if dist < 110 then
-					local l = self.Lines[lineIdx]
-					l.From = winPos + Vector2.new(p1.RelX, p1.RelY)
-					l.To = winPos + Vector2.new(p2.RelX, p2.RelY)
-					l.Transparency = math.clamp((1 - (dist / 110)) * 0.35, 0.05, 0.35)
-					l.Visible = true
-					lineIdx = lineIdx + 1
-				end
-			end
-		end
-	end
-
-	for k = lineIdx, self.LineCount do
-		self.Lines[k].Visible = false
-	end
-end
-
-function BackgroundMatrix:ApplyTheme(theme)
-	for i, p in ipairs(self.Particles) do
-		p.Draw.Color = (i % 2 == 0) and theme.Accent or theme.AccentCyan
-	end
-	for _, l in ipairs(self.Lines) do
-		l.Color = theme.CardBorder
-	end
-end
-
--- // ==============================================================================
--- // UI MAIN ENGINE (WITH ROUNDED PROFILE & ANIMATED TABS)
--- // ==============================================================================
-local UI = {
-	Visible = false,
-	IsAnimating = false,
-	Window = nil,
-	Tabs = {},
-	CurrentTab = nil,
-	Dragging = false,
-	DragOffset = Vector2.new(0, 0),
-	ActiveSlider = nil,
-	SavedPosition = Vector2.new(120, 100),
-	TabGliderY = 70,
-	TabSlideOffset = 0,
-}
-
-local function IsMouseOverUI()
-	if not UI.Visible or not UI.Window then return false end
-	local m = UserInputService:GetMouseLocation()
-	return IsInBounds(m, UI.Window.Position - Vector2.new(10, 10), UI.Window.Size + Vector2.new(20, 20))
-end
-
-function UI:ApplyTheme(themeName)
+local function ApplyTheme(themeName)
 	local t = Themes[themeName]
 	if not t then return end
-
 	Engine.ActiveThemeName = themeName
 	Engine.Config.UI.Accent = t.Accent
 	Engine.Config.UI.AccentLight = t.AccentLight
 	Engine.Config.UI.AccentCyan = t.AccentCyan
+	Engine.Config.UI.CardBg = t.CardBg
 	Engine.Config.UI.CardBorder = t.CardBorder
 	Engine.Config.UI.Border = t.Border
-
-	if self.Window then
-		local c = self.Window.Components
-		c.GlowOuter.Color = t.Accent
-		c.Border.Color = t.Border
-		c.SidebarDivider.Color = t.Border
-		c.HeaderDivider.Color = t.Border
-		c.LogoBadge.Color = t.Accent
-		c.BuildSubtitle.Color = t.AccentCyan
-
-		for _, cap in ipairs(c.CornerCaps or {}) do cap.Color = t.Border end
-		for _, glowCap in ipairs(c.GlowCornerCaps or {}) do glowCap.Color = t.Accent end
-
-		self.TabGliderPill.Color = t.Accent
-		self.TabGliderCapT.Color = t.Accent
-		self.TabGliderCapB.Color = t.Accent
-	end
-
-	BackgroundMatrix:ApplyTheme(t)
-
-	for _, tab in ipairs(self.Tabs) do
-		if tab == self.CurrentTab then
-			tab.Drawings.Icon.Color = t.Accent
-		else
-			tab.Drawings.Icon.Color = t.AccentCyan
+	for _, item in ipairs(ThemeRegistry.Accents) do pcall(function() item.Element[item.Property] = t.Accent end) end
+	for _, item in ipairs(ThemeRegistry.AccentLights) do pcall(function() item.Element[item.Property] = t.AccentLight end) end
+	for _, item in ipairs(ThemeRegistry.AccentCyans) do pcall(function() item.Element[item.Property] = t.AccentCyan end) end
+	for _, item in ipairs(ThemeRegistry.CardBgs) do pcall(function() item.Element[item.Property] = t.CardBg end) end
+	for _, item in ipairs(ThemeRegistry.CardBorders) do pcall(function() item.Element[item.Property] = t.CardBorder end) end
+	for _, item in ipairs(ThemeRegistry.Borders) do pcall(function() item.Element[item.Property] = t.Border end) end
+	if Hub then
+		local coreThemeName = CoreThemeMap[themeName]
+		if coreThemeName then
+			pcall(function() Hub:SetTheme(coreThemeName) end)
 		end
-		for _, card in ipairs(tab.Cards) do
-			card.Drawings.Border.Color = t.CardBorder
-			card.Drawings.Title.Color = t.AccentCyan
-			for _, cap in ipairs(card.Drawings.CornerCaps or {}) do cap.Color = t.CardBorder end
-		end
-		for _, elem in ipairs(tab.Elements) do
-			if elem.ApplyTheme then elem:ApplyTheme(t) end
-		end
-		for _, dd in ipairs(tab.Dropdowns) do
-			if dd.ApplyTheme then dd:ApplyTheme(t) end
-		end
-	end
-
-	NotificationManager:Notify("Theme Applied", themeName, 2.0, "Success")
-end
-
-function UI:Reposition(newPos)
-	self.Window.Position = newPos
-	local c = self.Window.Components
-	local sideW = 180
-
-	c.GlowOuter.Position = newPos - Vector2.new(2, 2)
-	c.Border.Position = newPos
-	c.Background.Position = newPos
-	c.Sidebar.Position = newPos
-	c.SidebarDivider.From = newPos + Vector2.new(sideW, 0)
-	c.SidebarDivider.To = newPos + Vector2.new(sideW, self.Window.Size.Y)
-	c.HeaderBg.Position = newPos + Vector2.new(sideW, 0)
-	c.HeaderDivider.From = newPos + Vector2.new(sideW, 54)
-	c.HeaderDivider.To = newPos + Vector2.new(self.Window.Size.X, 54)
-	c.LogoBadge.Position = newPos + Vector2.new(18, 16)
-	c.LogoText.Position = newPos + Vector2.new(32, 16)
-	c.BuildSubtitle.Position = newPos + Vector2.new(18, 40)
-	c.Telemetry.Position = newPos + Vector2.new(self.Window.Size.X - 190, 20)
-
-	local r = 8
-	local sz = self.Window.Size
-	if c.CornerCaps then
-		c.CornerCaps[1].Position = newPos + Vector2.new(r, r)
-		c.CornerCaps[2].Position = newPos + Vector2.new(sz.X - r, r)
-		c.CornerCaps[3].Position = newPos + Vector2.new(r, sz.Y - r)
-		c.CornerCaps[4].Position = newPos + Vector2.new(sz.X - r, sz.Y - r)
-
-		c.GlowCornerCaps[1].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(r, r)
-		c.GlowCornerCaps[2].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(sz.X + 4 - r, r)
-		c.GlowCornerCaps[3].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(r, sz.Y + 4 - r)
-		c.GlowCornerCaps[4].Position = (newPos - Vector2.new(2, 2)) + Vector2.new(sz.X + 4 - r, sz.Y + 4 - r)
-	end
-
-	if self.CurrentTab then
-		self.TabGlider.Position = Vector2.new(newPos.X + 12, newPos.Y + self.TabGliderY)
-		self.TabGliderPill.Position = Vector2.new(newPos.X + 12, newPos.Y + self.TabGliderY)
-		self.TabGliderCapT.Position = Vector2.new(newPos.X + 14, newPos.Y + self.TabGliderY + 2)
-		self.TabGliderCapB.Position = Vector2.new(newPos.X + 14, newPos.Y + self.TabGliderY + 36)
-	end
-
-	for _, tab in ipairs(self.Tabs) do
-		local tabY = 70 + (tab.Index - 1) * 44
-		local hoverX = tab.HoverShift or 0
-		tab.Drawings.HoverPill.Position = newPos + Vector2.new(12 + hoverX, tabY)
-		tab.Drawings.Icon.Position = newPos + Vector2.new(24 + hoverX, tabY + 10)
-		tab.Drawings.Text.Position = newPos + Vector2.new(46 + hoverX, tabY + 9)
-
-		local slideX = (tab == self.CurrentTab) and self.TabSlideOffset or 0
-		local contentPos = newPos + Vector2.new(slideX, 0)
-
-		for _, card in ipairs(tab.Cards) do card:UpdatePos(contentPos) end
-		for _, elem in ipairs(tab.Elements) do
-			if elem.UpdatePos then elem:UpdatePos(contentPos) end
-		end
-		for _, dd in ipairs(tab.Dropdowns) do dd:UpdatePos(contentPos) end
 	end
 end
-
-function UI:Init(title, size)
-	local basePos = self.SavedPosition
-	local win = {
-		Position = basePos,
-		Size = size or Vector2.new(680, 540),
-		Components = {}
-	}
-
-	win.Components.GlowOuter = NewDraw("Square", {
-		Filled = false, Thickness = 3, Color = Engine.Config.UI.Accent,
-		Position = basePos - Vector2.new(2, 2), Size = win.Size + Vector2.new(4, 4),
-		Visible = false, ZIndex = 1
-	})
-	win.Components.Border = NewDraw("Square", {
-		Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-		Position = basePos, Size = win.Size, Visible = false, ZIndex = 2
-	})
-	win.Components.Background = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Background,
-		Position = basePos, Size = win.Size, Visible = false, ZIndex = 2
-	})
-
-	win.Components.CornerCaps = {}
-	win.Components.GlowCornerCaps = {}
-	local r = 8
-	for i = 1, 4 do
-		local cap = NewDraw("Circle", {
-			Filled = false, Thickness = 1, Radius = r, Color = Engine.Config.UI.Border,
-			Position = basePos, Visible = false, ZIndex = 3
-		})
-		table.insert(win.Components.CornerCaps, cap)
-
-		local glowCap = NewDraw("Circle", {
-			Filled = false, Thickness = 2, Radius = r + 1, Color = Engine.Config.UI.Accent,
-			Position = basePos, Visible = false, ZIndex = 1
-		})
-		table.insert(win.Components.GlowCornerCaps, glowCap)
-	end
-
-	local sideW = 180
-	win.Components.Sidebar = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Sidebar,
-		Position = basePos, Size = Vector2.new(sideW, win.Size.Y), Visible = false, ZIndex = 4
-	})
-	win.Components.SidebarDivider = NewDraw("Line", {
-		Thickness = 1, Color = Engine.Config.UI.Border,
-		From = basePos + Vector2.new(sideW, 0), To = basePos + Vector2.new(sideW, win.Size.Y),
-		Visible = false, ZIndex = 5
-	})
-
-	local headerH = 54
-	win.Components.HeaderBg = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Sidebar,
-		Position = basePos + Vector2.new(sideW, 0), Size = Vector2.new(win.Size.X - sideW, headerH),
-		Visible = false, ZIndex = 4
-	})
-	win.Components.HeaderDivider = NewDraw("Line", {
-		Thickness = 1, Color = Engine.Config.UI.Border,
-		From = basePos + Vector2.new(sideW, headerH), To = basePos + Vector2.new(win.Size.X, headerH),
-		Visible = false, ZIndex = 5
-	})
-
-	win.Components.LogoBadge = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Accent,
-		Position = basePos + Vector2.new(18, 16), Size = Vector2.new(6, 22),
-		Visible = false, ZIndex = 6
-	})
-	win.Components.LogoText = NewDraw("Text", {
-		Text = "CORE V4.4", Size = 18, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.Text, Position = basePos + Vector2.new(32, 16), Visible = false, ZIndex = 6
-	})
-	win.Components.BuildSubtitle = NewDraw("Text", {
-		Text = "BASKETBALL LEGENDS • PRO EDITION", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.AccentCyan, Position = basePos + Vector2.new(18, 40), Visible = false, ZIndex = 6
-	})
-
-	win.Components.Telemetry = NewDraw("Text", {
-		Text = "FPS: -- | PING: --ms", Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.SubText, Position = basePos + Vector2.new(win.Size.X - 190, 20),
-		Visible = false, ZIndex = 6
-	})
-
-	self.TabGlider = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.CardBg,
-		Position = basePos + Vector2.new(12, 70), Size = Vector2.new(sideW - 24, 38),
-		Visible = false, ZIndex = 5
-	})
-	self.TabGliderPill = NewDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Accent,
-		Position = basePos + Vector2.new(12, 70), Size = Vector2.new(4, 38),
-		Visible = false, ZIndex = 6
-	})
-	self.TabGliderCapT = NewDraw("Circle", {
-		Filled = true, Radius = 2, Color = Engine.Config.UI.Accent,
-		Position = basePos + Vector2.new(14, 72), Visible = false, ZIndex = 7
-	})
-	self.TabGliderCapB = NewDraw("Circle", {
-		Filled = true, Radius = 2, Color = Engine.Config.UI.Accent,
-		Position = basePos + Vector2.new(14, 106), Visible = false, ZIndex = 7
-	})
-
-	self.Window = win
-	BackgroundMatrix:Init()
-	return self
-end
-
-function UI:CreateTab(name, iconTag)
-	local tab = {
-		Name = name,
-		IconTag = iconTag or "✦",
-		Index = #self.Tabs + 1,
-		Elements = {},
-		Dropdowns = {},
-		Cards = {},
-		YOffset = 70,
-		HoverShift = 0,
-		IsHovered = false,
-		Drawings = {}
-	}
-
-	local tabY = 70 + (tab.Index - 1) * 44
-	local base = self.SavedPosition
-
-	tab.Drawings.HoverPill = NewDraw("Square", {
-		Filled = true, Color = Color3.fromRGB(24, 24, 36),
-		Transparency = 0, Position = base + Vector2.new(12, tabY), Size = Vector2.new(156, 38),
-		Visible = false, ZIndex = 4
-	})
-	tab.Drawings.Icon = NewDraw("Text", {
-		Text = tab.IconTag, Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.AccentCyan, Position = base + Vector2.new(24, tabY + 10), Visible = false, ZIndex = 7
-	})
-	tab.Drawings.Text = NewDraw("Text", {
-		Text = name, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.SubText, Position = base + Vector2.new(46, tabY + 9), Visible = false, ZIndex = 7
-	})
-
-	function tab:Show()
-		if UI.CurrentTab == tab then return end
-		local oldTab = UI.CurrentTab
-		if oldTab then oldTab:Hide() end
-
-		UI.CurrentTab = tab
-		local baseWin = UI.Window.Position
-		local targetY = 70 + (tab.Index - 1) * 44
-		local startY = UI.TabGliderY
-
-		TweenEngine:Create(0.26, Easing.EaseOutBack, function(t)
-			UI.TabGliderY = Lerp(startY, targetY, t)
-			local curY = baseWin.Y + UI.TabGliderY
-			UI.TabGlider.Position = Vector2.new(baseWin.X + 12, curY)
-			UI.TabGliderPill.Position = Vector2.new(baseWin.X + 12, curY)
-			UI.TabGliderCapT.Position = Vector2.new(baseWin.X + 14, curY + 2)
-			UI.TabGliderCapB.Position = Vector2.new(baseWin.X + 14, curY + 36)
-		end)
-
-		tab.Drawings.Text.Color = Engine.Config.UI.Text
-		tab.Drawings.Icon.Color = Engine.Config.UI.Accent
-
-		if UI.Visible then
-			for _, elem in ipairs(tab.Elements) do elem:SetVisible(true) end
-			for _, dd in ipairs(tab.Dropdowns) do dd:SetVisible(true) end
-			for _, card in ipairs(tab.Cards) do card:SetVisible(true) end
-
-			local startOffset = 30
-			TweenEngine:Create(0.28, Easing.EaseOutCubic, function(t)
-				UI.TabSlideOffset = Lerp(startOffset, 0, t)
-				local contentPos = UI.Window.Position + Vector2.new(UI.TabSlideOffset, 0)
-				for _, card in ipairs(tab.Cards) do card:UpdatePos(contentPos) end
-				for _, elem in ipairs(tab.Elements) do if elem.UpdatePos then elem:UpdatePos(contentPos) end end
-				for _, dd in ipairs(tab.Dropdowns) do dd:UpdatePos(contentPos) end
-			end, function()
-				UI.TabSlideOffset = 0
-				UI:Reposition(UI.Window.Position)
-			end)
-		end
-	end
-
-	function tab:Hide()
-		tab.Drawings.Text.Color = Engine.Config.UI.SubText
-		tab.Drawings.Icon.Color = Engine.Config.UI.AccentCyan
-		for _, elem in ipairs(tab.Elements) do elem:SetVisible(false) end
-		for _, dd in ipairs(tab.Dropdowns) do dd.Open = false; dd.AnimProgress = 0; dd:SetVisible(false) end
-		for _, card in ipairs(tab.Cards) do card:SetVisible(false) end
-	end
-
-	function tab:StepHover(m)
-		if not UI.Visible or UI.IsAnimating then return end
-		local baseWin = UI.Window.Position
-		local tpos = baseWin + Vector2.new(12, 70 + (tab.Index - 1) * 44)
-		local hovered = IsInBounds(m, tpos, Vector2.new(156, 40))
-
-		if hovered ~= self.IsHovered then
-			self.IsHovered = hovered
-			local targetShift = (hovered and UI.CurrentTab ~= tab) and 5 or 0
-			local targetAlpha = hovered and 0.4 or 0
-			local startShift = self.HoverShift
-			local startAlpha = tab.Drawings.HoverPill.Transparency
-
-			TweenEngine:Create(0.18, Easing.EaseOutQuad, function(t)
-				self.HoverShift = Lerp(startShift, targetShift, t)
-				tab.Drawings.HoverPill.Transparency = Lerp(startAlpha, targetAlpha, t)
-				tab.Drawings.HoverPill.Position = baseWin + Vector2.new(12 + self.HoverShift, 70 + (tab.Index - 1) * 44)
-				tab.Drawings.Icon.Position = baseWin + Vector2.new(24 + self.HoverShift, 70 + (tab.Index - 1) * 44 + 10)
-				tab.Drawings.Text.Position = baseWin + Vector2.new(46 + self.HoverShift, 70 + (tab.Index - 1) * 44 + 9)
-			end)
-		end
-	end
-
-	function tab:AddCard(title, height)
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + (height or 130) + 16
-
-		local cardX = 200
-		local cardW = UI.Window.Size.X - cardX - 20
-		local cardH = height or 130
-
-		local card = {Drawings = {}}
-		card.Drawings.Shadow = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(cardW, cardH), Position = baseWin + Vector2.new(cardX, y + 4),
-			Visible = false, ZIndex = 3
-		})
-		card.Drawings.Bg = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.CardBg,
-			Size = Vector2.new(cardW, cardH), Position = baseWin + Vector2.new(cardX, y),
-			Visible = false, ZIndex = 4
-		})
-		card.Drawings.Border = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = Engine.Config.UI.CardBorder,
-			Size = Vector2.new(cardW, cardH), Position = card.Drawings.Bg.Position,
-			Visible = false, ZIndex = 5
-		})
-
-		card.Drawings.CornerCaps = {}
-		local cr = 6
-		for i = 1, 4 do
-			local ccap = NewDraw("Circle", {
-				Filled = false, Thickness = 1, Radius = cr, Color = Engine.Config.UI.CardBorder,
-				Position = card.Drawings.Bg.Position, Visible = false, ZIndex = 5
-			})
-			table.insert(card.Drawings.CornerCaps, ccap)
-		end
-
-		card.Drawings.Title = NewDraw("Text", {
-			Text = string.upper(title), Size = 12, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.AccentCyan, Position = card.Drawings.Bg.Position + Vector2.new(14, -20),
-			Visible = false, ZIndex = 6
-		})
-
-		function card:SetVisible(v)
-			for _, d in pairs(self.Drawings) do
-				if type(d) == "table" then
-					for _, sub in ipairs(d) do sub.Visible = v and UI.Visible end
-				else
-					d.Visible = v and UI.Visible
-				end
-			end
-		end
-
-		function card:UpdatePos(b)
-			card.Drawings.Shadow.Position = b + Vector2.new(cardX, y + 4)
-			card.Drawings.Bg.Position = b + Vector2.new(cardX, y)
-			card.Drawings.Border.Position = card.Drawings.Bg.Position
-			card.Drawings.Title.Position = card.Drawings.Bg.Position + Vector2.new(14, -20)
-
-			if card.Drawings.CornerCaps then
-				local cp = card.Drawings.Bg.Position
-				card.Drawings.CornerCaps[1].Position = cp + Vector2.new(cr, cr)
-				card.Drawings.CornerCaps[2].Position = cp + Vector2.new(cardW - cr, cr)
-				card.Drawings.CornerCaps[3].Position = cp + Vector2.new(cr, cardH - cr)
-				card.Drawings.CornerCaps[4].Position = cp + Vector2.new(cardW - cr, cardH - cr)
-			end
-		end
-
-		table.insert(tab.Cards, card)
-		return card
-	end
-
-	function tab:AddTip(text, isWarning)
-		local elem = {Drawings = {}}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 38
-
-		local cardX = 200
-		local cardW = UI.Window.Size.X - cardX - 20
-		local cardH = 30
-		local accentCol = isWarning and Engine.Config.UI.Error or Engine.Config.UI.AccentCyan
-		local bgCol = isWarning and Color3.fromRGB(36, 16, 22) or Color3.fromRGB(16, 26, 34)
-		local borderCol = isWarning and Color3.fromRGB(90, 26, 38) or Color3.fromRGB(24, 52, 68)
-
-		elem.Drawings.Shadow = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow, Size = Vector2.new(cardW, cardH),
-			Position = baseWin + Vector2.new(cardX, y + 2), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.Bg = NewDraw("Square", {
-			Filled = true, Color = bgCol, Size = Vector2.new(cardW, cardH),
-			Position = baseWin + Vector2.new(cardX, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.Border = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = borderCol,
-			Size = Vector2.new(cardW, cardH), Position = elem.Drawings.Bg.Position, Visible = false, ZIndex = 7
-		})
-		elem.Drawings.AccentBar = NewDraw("Square", {
-			Filled = true, Color = accentCol, Size = Vector2.new(4, cardH),
-			Position = elem.Drawings.Bg.Position, Visible = false, ZIndex = 8
-		})
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = (isWarning and "⚠  " or "ℹ  ") .. text, Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = isWarning and Engine.Config.UI.Error or Engine.Config.UI.AccentLight,
-			Position = elem.Drawings.Bg.Position + Vector2.new(12, 7), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-		end
-		function elem:UpdatePos(b)
-			elem.Drawings.Shadow.Position = b + Vector2.new(cardX, y + 2)
-			elem.Drawings.Bg.Position = b + Vector2.new(cardX, y)
-			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-			elem.Drawings.AccentBar.Position = elem.Drawings.Bg.Position
-			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(12, 7)
-		end
-
-		elem.Bounds = function() return Vector2.new(0, 0), Vector2.new(0, 0) end
-		table.insert(tab.Elements, elem)
-		return elem
-	end
-
-	-- // =======================================================
-	-- // CAPSULE-ROUNDED 3D TOGGLES (CIRCULAR PILL CAPS)
-	-- // =======================================================
-	function tab:AddToggle(label, default, callback)
-		local elem = {
-			Value = default,
-			KnobAlpha = default and 1 or 0,
-			IsHovered = false,
-			Drawings = {}
-		}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 40
-
-		local ctrlX = 200
-		local pillW, pillH = 44, 22
-		local pillR = pillH / 2
-		local pillX = UI.Window.Size.X - 20 - pillW
-		local midW = pillW - pillH
-
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
-		})
-
-		-- Capsule 3D Recessed Shadow
-		elem.Drawings.ShadowL = NewDraw("Circle", {
-			Filled = true, Radius = pillR, Color = Engine.Config.UI.Shadow,
-			Position = baseWin + Vector2.new(pillX + pillR, y + pillR + 2), Visible = false, ZIndex = 4
-		})
-		elem.Drawings.ShadowR = NewDraw("Circle", {
-			Filled = true, Radius = pillR, Color = Engine.Config.UI.Shadow,
-			Position = baseWin + Vector2.new(pillX + pillW - pillR, y + pillR + 2), Visible = false, ZIndex = 4
-		})
-		elem.Drawings.ShadowMid = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(midW, pillH), Position = baseWin + Vector2.new(pillX + pillR, y + 2), Visible = false, ZIndex = 4
-		})
-
-		-- Capsule Fill Body (Left Cap, Mid Box, Right Cap)
-		local initCol = default and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder
-		elem.Drawings.PillCapL = NewDraw("Circle", {
-			Filled = true, Radius = pillR, Color = initCol,
-			Position = baseWin + Vector2.new(pillX + pillR, y + pillR), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.PillCapR = NewDraw("Circle", {
-			Filled = true, Radius = pillR, Color = initCol,
-			Position = baseWin + Vector2.new(pillX + pillW - pillR, y + pillR), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.PillMid = NewDraw("Square", {
-			Filled = true, Color = initCol,
-			Size = Vector2.new(midW, pillH), Position = baseWin + Vector2.new(pillX + pillR, y), Visible = false, ZIndex = 5
-		})
-
-		-- Rounded Capsule Border Lines
-		elem.Drawings.BorderL = NewDraw("Circle", {
-			Filled = false, Thickness = 1, Radius = pillR, Color = Engine.Config.UI.Border,
-			Position = elem.Drawings.PillCapL.Position, Visible = false, ZIndex = 6
-		})
-		elem.Drawings.BorderR = NewDraw("Circle", {
-			Filled = false, Thickness = 1, Radius = pillR, Color = Engine.Config.UI.Border,
-			Position = elem.Drawings.PillCapR.Position, Visible = false, ZIndex = 6
-		})
-		elem.Drawings.BorderTop = NewDraw("Line", {
-			Thickness = 1, Color = Engine.Config.UI.Border,
-			From = baseWin + Vector2.new(pillX + pillR, y), To = baseWin + Vector2.new(pillX + pillW - pillR, y),
-			Visible = false, ZIndex = 6
-		})
-		elem.Drawings.BorderBot = NewDraw("Line", {
-			Thickness = 1, Color = Engine.Config.UI.Border,
-			From = baseWin + Vector2.new(pillX + pillR, y + pillH), To = baseWin + Vector2.new(pillX + pillW - pillR, y + pillH),
-			Visible = false, ZIndex = 6
-		})
-
-		-- Tactile 3D Knob & Pulse
-		elem.Drawings.Pulse = NewDraw("Circle", {
-			Filled = false, Thickness = 2, Radius = 8, Color = Engine.Config.UI.AccentCyan,
-			Position = baseWin + Vector2.new(pillX + pillW / 2, y + pillH / 2), Visible = false, ZIndex = 9
-		})
-		elem.Drawings.KnobShadow = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
-			Position = baseWin + Vector2.new(pillX + (default and 33 or 11), y + 12), Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Knob = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
-			Position = baseWin + Vector2.new(pillX + (default and 33 or 11), y + 11), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-			self.Drawings.Pulse.Visible = false
-		end
-
-		function elem:UpdatePos(b)
-			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
-			local px, py = b.X + pillX, b.Y + y
-
-			elem.Drawings.ShadowL.Position = Vector2.new(px + pillR, py + pillR + 2)
-			elem.Drawings.ShadowR.Position = Vector2.new(px + pillW - pillR, py + pillR + 2)
-			elem.Drawings.ShadowMid.Position = Vector2.new(px + pillR, py + 2)
-
-			elem.Drawings.PillCapL.Position = Vector2.new(px + pillR, py + pillR)
-			elem.Drawings.PillCapR.Position = Vector2.new(px + pillW - pillR, py + pillR)
-			elem.Drawings.PillMid.Position = Vector2.new(px + pillR, py)
-
-			elem.Drawings.BorderL.Position = elem.Drawings.PillCapL.Position
-			elem.Drawings.BorderR.Position = elem.Drawings.PillCapR.Position
-			elem.Drawings.BorderTop.From = Vector2.new(px + pillR, py)
-			elem.Drawings.BorderTop.To = Vector2.new(px + pillW - pillR, py)
-			elem.Drawings.BorderBot.From = Vector2.new(px + pillR, py + pillH)
-			elem.Drawings.BorderBot.To = Vector2.new(px + pillW - pillR, py + pillH)
-
-			local kx = Lerp(11, 33, self.KnobAlpha)
-			elem.Drawings.KnobShadow.Position = Vector2.new(px + kx, py + 12)
-			elem.Drawings.Knob.Position = Vector2.new(px + kx, py + 11)
-		end
-
-		function elem:ApplyTheme(theme)
-			local col = self.Value and theme.Accent or theme.CardBorder
-			elem.Drawings.PillCapL.Color = col
-			elem.Drawings.PillCapR.Color = col
-			elem.Drawings.PillMid.Color = col
-			elem.Drawings.BorderL.Color = theme.Border
-			elem.Drawings.BorderR.Color = theme.Border
-			elem.Drawings.BorderTop.Color = theme.Border
-			elem.Drawings.BorderBot.Color = theme.Border
-			elem.Drawings.Pulse.Color = theme.AccentCyan
-		end
-
-		function elem:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = Vector2.new(UI.Window.Position.X + pillX, UI.Window.Position.Y + y)
-			local s = Vector2.new(pillW, pillH)
-			local hovered = IsInBounds(m, p, s)
-			if hovered ~= self.IsHovered then
-				self.IsHovered = hovered
-				local borderCol = hovered and Engine.Config.UI.AccentCyan or Engine.Config.UI.Border
-				elem.Drawings.BorderL.Color = borderCol
-				elem.Drawings.BorderR.Color = borderCol
-				elem.Drawings.BorderTop.Color = borderCol
-				elem.Drawings.BorderBot.Color = borderCol
-			end
-		end
-
-		function elem:AnimateToggle(targetState)
-			self.Value = targetState
-			local startAlpha = self.KnobAlpha
-			local endAlpha = targetState and 1 or 0
-			local startColor = elem.Drawings.PillMid.Color
-			local targetColor = targetState and Engine.Config.UI.Accent or Engine.Config.UI.CardBorder
-
-			local px, py = UI.Window.Position.X + pillX, UI.Window.Position.Y + y
-			elem.Drawings.Pulse.Position = Vector2.new(px + pillW / 2, py + pillH / 2)
-			elem.Drawings.Pulse.Radius = 8
-			elem.Drawings.Pulse.Visible = UI.Visible
-
-			TweenEngine:Create(0.3, Easing.EaseOutQuad, function(t)
-				elem.Drawings.Pulse.Radius = Lerp(8, 28, t)
-				if t >= 0.95 then elem.Drawings.Pulse.Visible = false end
-			end)
-
-			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
-				self.KnobAlpha = Lerp(startAlpha, endAlpha, t)
-				local kx = Lerp(11, 33, self.KnobAlpha)
-				local curCol = ColorLerp(startColor, targetColor, t)
-
-				elem.Drawings.KnobShadow.Position = Vector2.new(px + kx, py + 12)
-				elem.Drawings.Knob.Position = Vector2.new(px + kx, py + 11)
-				elem.Drawings.PillCapL.Color = curCol
-				elem.Drawings.PillCapR.Color = curCol
-				elem.Drawings.PillMid.Color = curCol
-			end)
-		end
-
-		function elem:SetState(val, triggerCallback)
-			if self.Value == val then return end
-			self:AnimateToggle(val)
-			if triggerCallback then callback(self.Value) end
-		end
-
-		function elem:Click()
-			self:SetState(not self.Value, true)
-			NotificationManager:Notify(label, self.Value and "Active" or "Disabled", 2, self.Value and "Success" or "Warning")
-		end
-
-		elem.Sync = function() end
-		elem.Bounds = function()
-			return Vector2.new(UI.Window.Position.X + pillX - 4, UI.Window.Position.Y + y - 4), Vector2.new(pillW + 8, pillH + 8)
-		end
-
-		table.insert(tab.Elements, elem)
-		table.insert(Engine.UIElements, elem)
-		return elem
-	end
-
-	-- // ==========================================
-	-- // 3D BUTTONS
-	-- // ==========================================
-	function tab:AddButton(label, callback, isDestructive)
-		local elem = {
-			Drawings = {},
-			IsHovered = false,
-			IsPressed = false,
-			BaseCol = isDestructive and Color3.fromRGB(48, 18, 24) or Engine.Config.UI.CardBorder,
-			HoverCol = isDestructive and Color3.fromRGB(68, 22, 30) or Color3.fromRGB(48, 48, 70),
-			BorderCol = isDestructive and Color3.fromRGB(140, 32, 46) or Engine.Config.UI.Border,
-			DepthOffset = 3
-		}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 42
-
-		local ctrlX = 200
-		local btnW = UI.Window.Size.X - ctrlX - 20
-		local btnH = 30
-		local textCol = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Text
-
-		elem.Drawings.BasePlate = NewDraw("Square", {
-			Filled = true, Color = isDestructive and Color3.fromRGB(24, 8, 12) or Engine.Config.UI.Shadow,
-			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y + elem.DepthOffset),
-			Visible = false, ZIndex = 5
-		})
-		elem.Drawings.Bg = NewDraw("Square", {
-			Filled = true, Color = elem.BaseCol,
-			Size = Vector2.new(btnW, btnH), Position = baseWin + Vector2.new(ctrlX, y),
-			Visible = false, ZIndex = 6
-		})
-		elem.Drawings.Border = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = elem.BorderCol,
-			Size = elem.Drawings.Bg.Size, Position = elem.Drawings.Bg.Position,
-			Visible = false, ZIndex = 7
-		})
-		elem.Drawings.TopHighlight = NewDraw("Line", {
-			Thickness = 1, Color = isDestructive and Color3.fromRGB(180, 50, 65) or Engine.Config.UI.AccentCyan,
-			Transparency = 0.4, From = elem.Drawings.Bg.Position + Vector2.new(1, 1),
-			To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1),
-			Visible = false, ZIndex = 8
-		})
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 14, Center = true, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = textCol, Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7),
-			Visible = false, ZIndex = 9
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-		end
-
-		function elem:UpdatePos(b)
-			local curY = y + (self.IsPressed and elem.DepthOffset or (self.IsHovered and 1.5 or 0))
-			elem.Drawings.BasePlate.Position = b + Vector2.new(ctrlX, y + elem.DepthOffset)
-			elem.Drawings.Bg.Position = b + Vector2.new(ctrlX, curY)
-			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-			elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
-			elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
-			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
-		end
-
-		function elem:ApplyTheme(theme)
-			if not isDestructive then
-				self.BaseCol = theme.CardBorder
-				self.BorderCol = theme.Border
-				elem.Drawings.Border.Color = theme.Border
-				elem.Drawings.TopHighlight.Color = theme.AccentCyan
-				if not self.IsHovered and not self.IsPressed then
-					elem.Drawings.Bg.Color = theme.CardBorder
-				end
-			end
-		end
-
-		function elem:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = elem.Drawings.BasePlate.Position
-			local s = elem.Drawings.BasePlate.Size
-			local hovered = IsInBounds(m, p - Vector2.new(0, elem.DepthOffset), s + Vector2.new(0, elem.DepthOffset))
-
-			if hovered ~= self.IsHovered and not self.IsPressed then
-				self.IsHovered = hovered
-				local targetYOffset = hovered and 1.5 or 0
-				local targetBgCol = hovered and self.HoverCol or self.BaseCol
-				local startBgCol = elem.Drawings.Bg.Color
-				local startPos = elem.Drawings.Bg.Position
-
-				TweenEngine:Create(0.16, Easing.EaseOutQuad, function(t)
-					local curShift = Lerp(startPos.Y - (UI.Window.Position.Y + y), targetYOffset, t)
-					local finalY = UI.Window.Position.Y + y + curShift
-
-					elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, finalY)
-					elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-					elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
-					elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
-					elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
-					elem.Drawings.Bg.Color = ColorLerp(startBgCol, targetBgCol, t)
-					elem.Drawings.TopHighlight.Transparency = Lerp(0.35, 0.85, t)
-				end)
-			end
-		end
-
-		function elem:Click()
-			self.IsPressed = true
-			local pressY = UI.Window.Position.Y + y + elem.DepthOffset
-			elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, pressY)
-			elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-			elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
-			elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
-			elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
-			elem.Drawings.Bg.Color = isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent
-
-			TweenEngine:Create(0.24, Easing.EaseOutBack, function(t)
-				local backY = Lerp(pressY, UI.Window.Position.Y + y + (elem.IsHovered and 1.5 or 0), t)
-				elem.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ctrlX, backY)
-				elem.Drawings.Border.Position = elem.Drawings.Bg.Position
-				elem.Drawings.TopHighlight.From = elem.Drawings.Bg.Position + Vector2.new(1, 1)
-				elem.Drawings.TopHighlight.To = elem.Drawings.Bg.Position + Vector2.new(btnW - 1, 1)
-				elem.Drawings.Text.Position = elem.Drawings.Bg.Position + Vector2.new(btnW / 2, 7)
-				elem.Drawings.Bg.Color = ColorLerp(isDestructive and Engine.Config.UI.Error or Engine.Config.UI.Accent, elem.IsHovered and elem.HoverCol or elem.BaseCol, t)
-			end, function()
-				self.IsPressed = false
-			end)
-
-			callback()
-		end
-
-		elem.Bounds = function() return elem.Drawings.BasePlate.Position - Vector2.new(0, elem.DepthOffset), elem.Drawings.BasePlate.Size + Vector2.new(0, elem.DepthOffset) end
-		table.insert(tab.Elements, elem)
-		return elem
-	end
-
-	-- // ==========================================
-	-- // 3D SLIDERS
-	-- // ==========================================
-	function tab:AddSlider(label, min, max, default, suffix, callback)
-		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false, IsHovered = false}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 42
-
-		local ctrlX = 200
-		local sliderW = 170
-		local sliderX = UI.Window.Size.X - 20 - sliderW
-
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.ValueBadge = NewDraw("Text", {
-			Text = tostring(default) .. (suffix or ""), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.AccentCyan, Position = baseWin + Vector2.new(sliderX - 55, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.BarShadow = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 7), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.BarBg = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.CardBorder,
-			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 6), Visible = false, ZIndex = 6
-		})
-
-		local fillRatio = math.clamp((default - min) / (max - min), 0, 1)
-		elem.Drawings.BarFill = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Accent,
-			Size = Vector2.new(sliderW * fillRatio, 8), Position = elem.Drawings.BarBg.Position, Visible = false, ZIndex = 7
-		})
-		elem.Drawings.KnobShadow = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
-			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 5), Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Knob = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
-			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 4), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-		end
-
-		function elem:UpdatePos(b)
-			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y)
-			elem.Drawings.ValueBadge.Position = b + Vector2.new(sliderX - 55, y)
-			elem.Drawings.BarShadow.Position = b + Vector2.new(sliderX, y + 7)
-			elem.Drawings.BarBg.Position = b + Vector2.new(sliderX, y + 6)
-			local cur = math.clamp((self.Value - min) / (max - min), 0, 1)
-			elem.Drawings.BarFill.Position = elem.Drawings.BarBg.Position
-			elem.Drawings.BarFill.Size = Vector2.new(sliderW * cur, 8)
-			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 5)
-			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
-		end
-
-		function elem:ApplyTheme(theme)
-			elem.Drawings.ValueBadge.Color = theme.AccentCyan
-			elem.Drawings.BarBg.Color = theme.CardBorder
-			elem.Drawings.BarFill.Color = theme.Accent
-		end
-
-		function elem:SetValue(newVal)
-			self.Value = math.clamp(newVal, min, max)
-			local norm = math.clamp((self.Value - min) / (max - min), 0, 1)
-			elem.Drawings.BarFill.Size = Vector2.new(sliderW * norm, 8)
-			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 5)
-			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 4)
-			elem.Drawings.ValueBadge.Text = tostring(self.Value) .. (suffix or "")
-		end
-
-		function elem:UpdateFill(mx)
-			local bg = elem.Drawings.BarBg
-			local norm = math.clamp((mx - bg.Position.X) / sliderW, 0, 1)
-			self.Value = math.floor(min + (max - min) * norm + 0.5)
-			self:SetValue(self.Value)
-			callback(self.Value)
-		end
-
-		function elem:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = elem.Drawings.BarBg.Position
-			local s = elem.Drawings.BarBg.Size
-			local hovered = IsInBounds(m, p - Vector2.new(8, 10), s + Vector2.new(16, 20))
-			if hovered ~= self.IsHovered then
-				self.IsHovered = hovered
-				elem.Drawings.Knob.Color = hovered and Engine.Config.UI.AccentCyan or Color3.fromRGB(255, 255, 255)
-			end
-		end
-
-		elem.Bounds = function()
-			return elem.Drawings.BarBg.Position - Vector2.new(8, 10), elem.Drawings.BarBg.Size + Vector2.new(16, 20)
-		end
-		table.insert(tab.Elements, elem)
-		table.insert(Engine.UIElements, elem)
-		return elem
-	end
-
-	function tab:AddSliderFloat(label, min, max, default, decimals, suffix, callback)
-		local elem = {Value = default, Min = min, Max = max, Drawings = {}, Dragging = false, IsHovered = false}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 42
-
-		local ctrlX = 200
-		local sliderW = 170
-		local sliderX = UI.Window.Size.X - 20 - sliderW
-		local fmt = "%." .. tostring(decimals) .. "f"
-
-		elem.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.ValueBadge = NewDraw("Text", {
-			Text = string.format(fmt, default) .. (suffix or ""), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.AccentCyan, Position = baseWin + Vector2.new(sliderX - 55, y), Visible = false, ZIndex = 6
-		})
-		elem.Drawings.BarShadow = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 7), Visible = false, ZIndex = 5
-		})
-		elem.Drawings.BarBg = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.CardBorder,
-			Size = Vector2.new(sliderW, 8), Position = baseWin + Vector2.new(sliderX, y + 6), Visible = false, ZIndex = 6
-		})
-
-		local fillRatio = math.clamp((default - min) / (max - min), 0, 1)
-		elem.Drawings.BarFill = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Accent,
-			Size = Vector2.new(sliderW * fillRatio, 8), Position = elem.Drawings.BarBg.Position, Visible = false, ZIndex = 7
-		})
-		elem.Drawings.KnobShadow = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Engine.Config.UI.Shadow,
-			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 5), Visible = false, ZIndex = 7
-		})
-		elem.Drawings.Knob = NewDraw("Circle", {
-			Filled = true, Radius = 8, Color = Color3.fromRGB(255, 255, 255),
-			Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * fillRatio, 4), Visible = false, ZIndex = 8
-		})
-
-		function elem:SetVisible(v)
-			for _, d in pairs(self.Drawings) do d.Visible = v and UI.Visible end
-		end
-
-		function elem:UpdatePos(b)
-			elem.Drawings.Text.Position = b + Vector2.new(ctrlX, y)
-			elem.Drawings.ValueBadge.Position = b + Vector2.new(sliderX - 55, y)
-			elem.Drawings.BarShadow.Position = b + Vector2.new(sliderX, y + 7)
-			elem.Drawings.BarBg.Position = b + Vector2.new(sliderX, y + 6)
-			local cur = math.clamp((self.Value - min) / (max - min), 0, 1)
-			elem.Drawings.BarFill.Position = elem.Drawings.BarBg.Position
-			elem.Drawings.BarFill.Size = Vector2.new(sliderW * cur, 8)
-			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 5)
-			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * cur, 4)
-		end
-
-		function elem:ApplyTheme(theme)
-			elem.Drawings.ValueBadge.Color = theme.AccentCyan
-			elem.Drawings.BarBg.Color = theme.CardBorder
-			elem.Drawings.BarFill.Color = theme.Accent
-		end
-
-		function elem:SetValue(newVal)
-			self.Value = tonumber(string.format(fmt, math.clamp(newVal, min, max)))
-			local norm = math.clamp((self.Value - min) / (max - min), 0, 1)
-			elem.Drawings.BarFill.Size = Vector2.new(sliderW * norm, 8)
-			elem.Drawings.KnobShadow.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 5)
-			elem.Drawings.Knob.Position = elem.Drawings.BarBg.Position + Vector2.new(sliderW * norm, 4)
-			elem.Drawings.ValueBadge.Text = string.format(fmt, self.Value) .. (suffix or "")
-		end
-
-		function elem:UpdateFill(mx)
-			local bg = elem.Drawings.BarBg
-			local norm = math.clamp((mx - bg.Position.X) / sliderW, 0, 1)
-			self.Value = min + (max - min) * norm
-			self:SetValue(self.Value)
-			callback(self.Value)
-		end
-
-		function elem:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = elem.Drawings.BarBg.Position
-			local s = elem.Drawings.BarBg.Size
-			local hovered = IsInBounds(m, p - Vector2.new(8, 10), s + Vector2.new(16, 20))
-			if hovered ~= self.IsHovered then
-				self.IsHovered = hovered
-				elem.Drawings.Knob.Color = hovered and Engine.Config.UI.AccentCyan or Color3.fromRGB(255, 255, 255)
-			end
-		end
-
-		elem.Bounds = function()
-			return elem.Drawings.BarBg.Position - Vector2.new(8, 10), elem.Drawings.BarBg.Size + Vector2.new(16, 20)
-		end
-		table.insert(tab.Elements, elem)
-		table.insert(Engine.UIElements, elem)
-		return elem
-	end
-
-	-- // ==========================================
-	-- // ACCORDION 3D DROPDOWNS
-	-- // ==========================================
-	function tab:AddDropdown(label, list, default, callback)
-		local dd = {
-			Open = false,
-			Value = default,
-			List = list,
-			Options = {},
-			AnimProgress = 0,
-			IsHovered = false,
-			Drawings = {}
-		}
-		local baseWin = UI.SavedPosition
-		local y = tab.YOffset
-		tab.YOffset = tab.YOffset + 40
-
-		local ctrlX = 200
-		local ddWidth = 170
-		local ddX = UI.Window.Size.X - 20 - ddWidth
-
-		dd.Drawings.Text = NewDraw("Text", {
-			Text = label, Size = 15, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = baseWin + Vector2.new(ctrlX, y + 2), Visible = false, ZIndex = 6
-		})
-		dd.Drawings.BasePlate = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.Shadow,
-			Size = Vector2.new(ddWidth, 28), Position = baseWin + Vector2.new(ddX, y), Visible = false, ZIndex = 5
-		})
-		dd.Drawings.Bg = NewDraw("Square", {
-			Filled = true, Color = Engine.Config.UI.CardBorder,
-			Size = Vector2.new(ddWidth, 28), Position = baseWin + Vector2.new(ddX, y - 2), Visible = false, ZIndex = 6
-		})
-		dd.Drawings.Border = NewDraw("Square", {
-			Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-			Size = dd.Drawings.Bg.Size, Position = dd.Drawings.Bg.Position, Visible = false, ZIndex = 7
-		})
-		dd.Drawings.TopHighlight = NewDraw("Line", {
-			Thickness = 1, Color = Engine.Config.UI.AccentCyan, Transparency = 0.3,
-			From = dd.Drawings.Bg.Position + Vector2.new(1, 1), To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1),
-			Visible = false, ZIndex = 8
-		})
-		dd.Drawings.Value = NewDraw("Text", {
-			Text = tostring(default), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.Text, Position = dd.Drawings.Bg.Position + Vector2.new(10, 6), Visible = false, ZIndex = 8
-		})
-		dd.Drawings.Arrow = NewDraw("Text", {
-			Text = "▼", Size = 11, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-			Color = Engine.Config.UI.AccentCyan, Position = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 20, 8), Visible = false, ZIndex = 8
-		})
-
-		function dd:RebuildOptions(newList)
-			for _, opt in ipairs(self.Options) do
-				pcall(function()
-					opt.Bg:Remove(); opt.Border:Remove(); opt.Text:Remove()
-				end)
-			end
-			table.clear(self.Options)
-			self.List = newList
-
-			for idx, name in ipairs(newList) do
-				local opt = {
-					Index = idx,
-					Bg = NewDraw("Square", {
-						Filled = true, Color = Engine.Config.UI.Sidebar,
-						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, 28 + (idx - 1) * 26),
-						Visible = false, ZIndex = 40
-					}),
-					Border = NewDraw("Square", {
-						Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-						Size = Vector2.new(ddWidth, 26), Position = dd.Drawings.Bg.Position + Vector2.new(0, 28 + (idx - 1) * 26),
-						Visible = false, ZIndex = 41
-					}),
-					Text = NewDraw("Text", {
-						Text = tostring(name), Size = 14, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-						Color = (name == self.Value) and Engine.Config.UI.AccentCyan or Engine.Config.UI.Text,
-						Position = dd.Drawings.Bg.Position + Vector2.new(10, 28 + (idx - 1) * 26 + 5), Visible = false, ZIndex = 42
-					}),
-					Value = name,
-					IsHovered = false
-				}
-				opt.Bounds = function() return opt.Bg.Position, opt.Bg.Size end
-				table.insert(self.Options, opt)
-			end
-		end
-
-		dd:RebuildOptions(list)
-
-		function dd:ApplyTheme(theme)
-			dd.Drawings.Bg.Color = theme.CardBorder
-			dd.Drawings.Border.Color = theme.Border
-			dd.Drawings.TopHighlight.Color = theme.AccentCyan
-			dd.Drawings.Arrow.Color = theme.AccentCyan
-			for _, opt in ipairs(self.Options) do
-				opt.Border.Color = theme.Border
-				if opt.Value == self.Value then
-					opt.Text.Color = theme.AccentCyan
-				end
-			end
-		end
-
-		function dd:SetVisible(v)
-			dd.Drawings.Text.Visible = v and UI.Visible
-			dd.Drawings.BasePlate.Visible = v and UI.Visible
-			dd.Drawings.Bg.Visible = v and UI.Visible
-			dd.Drawings.Border.Visible = v and UI.Visible
-			dd.Drawings.TopHighlight.Visible = v and UI.Visible
-			dd.Drawings.Value.Visible = v and UI.Visible
-			dd.Drawings.Arrow.Visible = v and UI.Visible
-
-			local showOptions = v and UI.Visible and (self.AnimProgress > 0.05)
-			for _, opt in ipairs(self.Options) do
-				opt.Text.Visible = showOptions
-				opt.Bg.Visible = showOptions
-				opt.Border.Visible = showOptions
-			end
-		end
-
-		function dd:UpdatePos(b)
-			dd.Drawings.Text.Position = b + Vector2.new(ctrlX, y + 2)
-			dd.Drawings.BasePlate.Position = b + Vector2.new(ddX, y)
-			local shiftY = (self.IsHovered and not self.Open) and 1.5 or 0
-			dd.Drawings.Bg.Position = b + Vector2.new(ddX, y - 2 + shiftY)
-			dd.Drawings.Border.Position = dd.Drawings.Bg.Position
-			dd.Drawings.TopHighlight.From = dd.Drawings.Bg.Position + Vector2.new(1, 1)
-			dd.Drawings.TopHighlight.To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1)
-			dd.Drawings.Value.Position = dd.Drawings.Bg.Position + Vector2.new(10, 6)
-			dd.Drawings.Arrow.Position = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 20, 8)
-
-			for idx, opt in ipairs(dd.Options) do
-				local oy = 28 + ((idx - 1) * 26 * self.AnimProgress)
-				opt.Bg.Position = dd.Drawings.Bg.Position + Vector2.new(0, oy)
-				opt.Border.Position = opt.Bg.Position
-				opt.Text.Position = dd.Drawings.Bg.Position + Vector2.new(10, oy + 5)
-			end
-		end
-
-		function dd:Toggle()
-			self.Open = not self.Open
-			self.Drawings.Arrow.Text = self.Open and "▲" or "▼"
-
-			local startP = self.AnimProgress
-			local targetP = self.Open and 1 or 0
-			local easing = self.Open and Easing.EaseOutBack or Easing.EaseInQuad
-
-			TweenEngine:Create(0.22, easing, function(t)
-				self.AnimProgress = Lerp(startP, targetP, t)
-				local showOptions = UI.Visible and (self.AnimProgress > 0.05)
-				for idx, opt in ipairs(self.Options) do
-					local oy = 28 + ((idx - 1) * 26 * self.AnimProgress)
-					opt.Bg.Position = self.Drawings.Bg.Position + Vector2.new(0, oy)
-					opt.Border.Position = opt.Bg.Position
-					opt.Text.Position = self.Drawings.Bg.Position + Vector2.new(10, oy + 5)
-
-					opt.Bg.Visible = showOptions
-					opt.Border.Visible = showOptions
-					opt.Text.Visible = showOptions
-					opt.Bg.Transparency = math.clamp(self.AnimProgress, 0, 1)
-				end
-			end, function()
-				if not self.Open then
-					for _, opt in ipairs(self.Options) do
-						opt.Bg.Visible = false
-						opt.Border.Visible = false
-						opt.Text.Visible = false
-					end
-				end
-			end)
-		end
-
-		function dd:StepHover(m)
-			if not UI.Visible or UI.IsAnimating then return end
-			local p = dd.Drawings.Bg.Position
-			local s = dd.Drawings.Bg.Size
-			local hovered = IsInBounds(m, p, s)
-
-			if hovered ~= self.IsHovered and not self.Open then
-				self.IsHovered = hovered
-				local targetShift = hovered and 1.5 or 0
-				local startY = dd.Drawings.Bg.Position.Y
-
-				TweenEngine:Create(0.15, Easing.EaseOutQuad, function(t)
-					local newY = Lerp(startY, UI.Window.Position.Y + y - 2 + targetShift, t)
-					dd.Drawings.Bg.Position = Vector2.new(UI.Window.Position.X + ddX, newY)
-					dd.Drawings.Border.Position = dd.Drawings.Bg.Position
-					dd.Drawings.TopHighlight.From = dd.Drawings.Bg.Position + Vector2.new(1, 1)
-					dd.Drawings.TopHighlight.To = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 1, 1)
-					dd.Drawings.Value.Position = dd.Drawings.Bg.Position + Vector2.new(10, 6)
-					dd.Drawings.Arrow.Position = dd.Drawings.Bg.Position + Vector2.new(ddWidth - 20, 8)
-					dd.Drawings.TopHighlight.Transparency = Lerp(0.3, 0.8, t)
-				end)
-			end
-
-			if self.Open and self.AnimProgress > 0.8 then
-				for _, opt in ipairs(self.Options) do
-					local op, os = opt.Bounds()
-					local optHover = IsInBounds(m, op, os)
-					if optHover ~= opt.IsHovered then
-						opt.IsHovered = optHover
-						opt.Bg.Color = optHover and Color3.fromRGB(24, 24, 38) or Engine.Config.UI.Sidebar
-						opt.Text.Color = (opt.Value == self.Value or optHover) and Engine.Config.UI.AccentCyan or Engine.Config.UI.Text
-					end
-				end
-			end
-		end
-
-		function dd:SetValue(val)
-			self.Value = val
-			self.Drawings.Value.Text = tostring(val)
-			for _, opt in ipairs(self.Options) do
-				opt.Text.Color = (opt.Value == val) and Engine.Config.UI.AccentCyan or Engine.Config.UI.Text
-			end
-		end
-
-		function dd:Select(val)
-			self:SetValue(val)
-			callback(val)
-			self:Toggle()
-		end
-
-		dd.MainBounds = function() return dd.Drawings.Bg.Position, dd.Drawings.Bg.Size end
-		table.insert(tab.Dropdowns, dd)
-		table.insert(Engine.UIElements, dd)
-		return dd
-	end
-
-	table.insert(self.Tabs, tab)
-	if #self.Tabs == 1 then
-		UI.CurrentTab = tab
-		tab.Drawings.Text.Color = Engine.Config.UI.Text
-		tab.Drawings.Icon.Color = Engine.Config.UI.Accent
-	end
-	return tab
-end
-
--- // ==============================================================================
--- // ANIMATED MENU OPEN & CLOSE
--- // ==============================================================================
-function UI:SetVisible(state)
-	if self.IsAnimating then return end
-	if not Engine.Loaded and state == true then return end
-
-	if state == true then
-		self.Visible = true
-		self.IsAnimating = true
-
-		local targetPos = self.SavedPosition
-		local startPos = targetPos - Vector2.new(0, 35)
-		self:Reposition(startPos)
-
-		for _, c in pairs(self.Window.Components) do
-			if type(c) == "table" then
-				for _, sub in ipairs(c) do sub.Visible = true end
-			else
-				c.Visible = true
-			end
-		end
-		self.TabGlider.Visible = true
-		self.TabGliderPill.Visible = true
-		self.TabGliderCapT.Visible = true
-		self.TabGliderCapB.Visible = true
-
-		for _, tab in ipairs(self.Tabs) do
-			tab.Drawings.HoverPill.Visible = true
-			tab.Drawings.Text.Visible = true
-			tab.Drawings.Icon.Visible = true
-		end
-
-		if self.CurrentTab then
-			for _, card in ipairs(self.CurrentTab.Cards) do card:SetVisible(true) end
-			for _, elem in ipairs(self.CurrentTab.Elements) do elem:SetVisible(true) end
-			for _, dd in ipairs(self.CurrentTab.Dropdowns) do dd:SetVisible(true) end
-		end
-
-		TweenEngine:Create(0.28, Easing.EaseOutBack, function(t)
-			local curPos = Vector2.new(targetPos.X, Lerp(startPos.Y, targetPos.Y, t))
-			self:Reposition(curPos)
-		end, function()
-			self.IsAnimating = false
-			self:Reposition(targetPos)
-		end)
-	else
-		self.IsAnimating = true
-		local startPos = self.Window.Position
-		local targetPos = startPos - Vector2.new(0, 30)
-
-		TweenEngine:Create(0.2, Easing.EaseInQuad, function(t)
-			local curPos = Vector2.new(startPos.X, Lerp(startPos.Y, targetPos.Y, t))
-			self:Reposition(curPos)
-		end, function()
-			self.Visible = false
-			for _, c in pairs(self.Window.Components) do
-				if type(c) == "table" then
-					for _, sub in ipairs(c) do sub.Visible = false end
-				else
-					c.Visible = false
-				end
-			end
-			self.TabGlider.Visible = false
-			self.TabGliderPill.Visible = false
-			self.TabGliderCapT.Visible = false
-			self.TabGliderCapB.Visible = false
-
-			for _, tab in ipairs(self.Tabs) do
-				tab.Drawings.HoverPill.Visible = false
-				tab.Drawings.Text.Visible = false
-				tab.Drawings.Icon.Visible = false
-			end
-
-			if self.CurrentTab then
-				for _, card in ipairs(self.CurrentTab.Cards) do card:SetVisible(false) end
-				for _, elem in ipairs(self.CurrentTab.Elements) do elem:SetVisible(false) end
-				for _, dd in ipairs(self.CurrentTab.Dropdowns) do dd:SetVisible(false) end
-			end
-
-			self:Reposition(self.SavedPosition)
-			self.IsAnimating = false
-		end)
-	end
-end
-
--- Render and Hover Dispatcher Loop
-table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
-	if UI.Window then
-		BackgroundMatrix:Update(UI.Window.Position, UI.Window.Size, UI.Visible)
-		if UI.Visible and UI.Window.Components.Telemetry then
-			UI.Window.Components.Telemetry.Text = string.format("FPS: %d | PING: %dms", Engine.FPS, Engine.Ping)
-		end
-	end
-
-	if UI.Visible and not UI.IsAnimating then
-		local m = UserInputService:GetMouseLocation()
-		for _, tab in ipairs(UI.Tabs) do
-			if tab.StepHover then tab:StepHover(m) end
-		end
-
-		if UI.CurrentTab then
-			for _, elem in ipairs(UI.CurrentTab.Elements) do
-				if elem.StepHover then elem:StepHover(m) end
-			end
-			for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
-				if dd.StepHover then dd:StepHover(m) end
-			end
-		end
-	end
-end))
-
--- // ==============================================================================
--- // MULTI-CONFIG PROFILE MANAGER
--- // ==============================================================================
-local CONFIG_DIR = "CoreBasketballLegends/Configs"
-local ACTIVE_TRACKER = "CoreBasketballLegends/active.txt"
-
-local function EnsureFolders()
-	pcall(function()
-		if not isfolder("CoreBasketballLegends") then makefolder("CoreBasketballLegends") end
-		if not isfolder(CONFIG_DIR) then makefolder(CONFIG_DIR) end
-	end)
-end
-
-local function GetConfigList()
-	EnsureFolders()
-	local list = {"Default"}
-	pcall(function()
-		if listfiles then
-			for _, filePath in ipairs(listfiles(CONFIG_DIR)) do
-				local name = filePath:match("([^/\\]+)%.json$")
-				if name and name ~= "Default" then table.insert(list, name) end
-			end
-		end
-	end)
-	return list
-end
-
-local function SaveConfigProfile(profileName)
-	EnsureFolders()
-	profileName = profileName or Engine.ActiveConfigName or "Default"
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-
-	local data = {
-		Theme = Engine.ActiveThemeName,
-		AutoGreen = {
-			Enabled = Engine.Config.AutoGreen.Enabled,
-			ShotPercent = Engine.Config.AutoGreen.ShotPercent,
-		},
-		Movement = {
-			Enabled = Engine.Config.Movement.Enabled,
-			SpeedMultiplier = Engine.Config.Movement.SpeedMultiplier,
-			Interval = Engine.Config.Movement.Interval,
-			BypassMethod = Engine.Config.Movement.BypassMethod,
-			ToggleKeyName = Engine.Config.Movement.ToggleKey.Name,
-		},
-		ShiftLock = {
-			Enabled = Engine.Config.ShiftLock.Enabled,
-			Mode = Engine.Config.ShiftLock.Mode,
-			Interval = Engine.Config.ShiftLock.Interval,
-			JitterAngle = Engine.Config.ShiftLock.JitterAngle,
-		}
-	}
-
-	pcall(function()
-		writefile(path, HttpService:JSONEncode(data))
-		writefile(ACTIVE_TRACKER, profileName)
-		Engine.ActiveConfigName = profileName
-		NotificationManager:Notify("Profile Stored", "'" .. profileName .. "' saved successfully.", 2.5, "Success")
-	end)
-end
-
-local function SyncUIElements()
-	for _, elem in ipairs(Engine.UIElements) do
-		if elem.Sync then pcall(elem.Sync) end
-	end
-end
-
-local function LoadConfigProfile(profileName)
-	EnsureFolders()
-	profileName = profileName or "Default"
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-
-	pcall(function()
-		if isfile(path) then
-			local raw = readfile(path)
-			local decoded = HttpService:JSONDecode(raw)
-			if decoded then
-				if decoded.Theme and Themes[decoded.Theme] then
-					UI:ApplyTheme(decoded.Theme)
-				end
-				if decoded.AutoGreen then
-					Engine.Config.AutoGreen.Enabled = decoded.AutoGreen.Enabled
-					Engine.Config.AutoGreen.ShotPercent = decoded.AutoGreen.ShotPercent or 100
-				end
-				if decoded.Movement then
-					Engine.Config.Movement.Enabled = decoded.Movement.Enabled
-					Engine.Config.Movement.SpeedMultiplier = decoded.Movement.SpeedMultiplier or 2.0
-					Engine.Config.Movement.Interval = decoded.Movement.Interval or 0.02
-					Engine.Config.Movement.BypassMethod = decoded.Movement.BypassMethod or "CFrame"
-					if decoded.Movement.ToggleKeyName then
-						pcall(function()
-							Engine.Config.Movement.ToggleKey = Enum.KeyCode[decoded.Movement.ToggleKeyName]
-						end)
-					end
-				end
-				if decoded.ShiftLock then
-					Engine.Config.ShiftLock.Enabled = decoded.ShiftLock.Enabled or false
-					Engine.Config.ShiftLock.Mode = decoded.ShiftLock.Mode or "Continuous"
-					Engine.Config.ShiftLock.Interval = decoded.ShiftLock.Interval or 0.05
-					Engine.Config.ShiftLock.JitterAngle = decoded.ShiftLock.JitterAngle or 25
-				end
-
-				Engine.ActiveConfigName = profileName
-				writefile(ACTIVE_TRACKER, profileName)
-				SyncUIElements()
-				NotificationManager:Notify("Profile Loaded", "'" .. profileName .. "' applied.", 2.5, "Success")
-			end
-		else
-			SaveConfigProfile(profileName)
-		end
-	end)
-end
-
-local function DeleteConfigProfile(profileName)
-	EnsureFolders()
-	if not profileName or profileName == "Default" then
-		NotificationManager:Notify("Protected Profile", "Default config cannot be erased.", 2.5, "Warning")
+local function IsRealBasketball(obj)
+	if not (obj:IsA("BasePart") or obj:IsA("MeshPart")) then return false end
+	local name = obj.Name:lower()
+	local parent = obj.Parent and obj.Parent.Name:lower() or ""
+	if name:find("net") or name:find("rim") or name:find("hoop") or name:find("backboard") or name:find("trigger") or name:find("sensor") then
 		return false
 	end
-
-	local path = CONFIG_DIR .. "/" .. profileName .. ".json"
-	local deleted = false
-	pcall(function()
-		if isfile(path) then
-			if delfile then delfile(path) deleted = true
-			elseif deletefile then deletefile(path) deleted = true end
-		end
-	end)
-
-	if deleted then
-		Engine.ActiveConfigName = "Default"
-		writefile(ACTIVE_TRACKER, "Default")
-		LoadConfigProfile("Default")
-		NotificationManager:Notify("Profile Removed", "Deleted: " .. profileName, 2.5, "Success")
+	if parent:find("net") or parent:find("hoop") or parent:find("rim") or parent:find("goal") then
+		return false
+	end
+	if name == "basketball" or name == "ball" or name == "bball" or name:find("basketball") or name:find("gameball") or name:find("matchball") or name:find("rankedball") then
+		return true
+	end
+	if CollectionService:HasTag(obj, "Ball") or CollectionService:HasTag(obj, "Basketball") or obj:GetAttribute("Basketball") or obj:GetAttribute("IsBall") then
+		return true
+	end
+	if obj:IsA("MeshPart") and (obj.MeshId:find("basketball") or (obj.TextureID and obj.TextureID:find("basketball"))) then
 		return true
 	end
 	return false
 end
-
--- // ==============================================================================
--- // CLEAN ENGINE UNLOAD DESTRUCTOR
--- // ==============================================================================
-function Engine:Destroy()
-	self.Active = false
-	self.Loaded = false
-	for _, c in ipairs(self.Connections) do pcall(function() c:Disconnect() end) end
-	for _, d in ipairs(self.Drawings) do pcall(function() d.Visible = false; d:Remove() end) end
-	for _, n in ipairs(self.Notifications) do n:Destroy() end
-
-	pcall(function()
-		for _, child in ipairs(Lighting:GetChildren()) do
-			if child.Name == "CoreSplashBlur" then
-				child:Destroy()
-			end
+local function RevertBallSizes()
+	for ball, orig in pairs(Engine.OriginalBallData) do
+		if ball and ball.Parent then
+			pcall(function()
+				local baseSize = ball:GetAttribute("CoreOriginalSize") or orig.Size
+				ball.Size = baseSize
+				ball.Transparency = orig.Transparency
+				ball.CanCollide = orig.CanCollide
+				local mesh = ball:FindFirstChildOfClass("SpecialMesh")
+				local baseMeshScale = ball:GetAttribute("CoreOriginalMeshScale") or orig.MeshScale
+				if mesh and baseMeshScale then mesh.Scale = baseMeshScale end
+			end)
 		end
-	end)
-
-	table.clear(self.Drawings)
-	table.clear(self.Notifications)
-	table.clear(self.Tweens)
-	shared._InternalCoreInstance = nil
-	print("[Core Basketball Legends] Script successfully unloaded and cleaned.")
+	end
+	table.clear(Engine.OriginalBallData)
 end
-
--- // ==============================================================================
--- // UI INPUT & DRAGGING PIPELINE
--- // ==============================================================================
-local function RegisterInput()
-	table.insert(Engine.Connections, UserInputService.InputBegan:Connect(function(input, gp)
-		if input.KeyCode == Engine.Config.UI.MenuKey then
-			UI:SetVisible(not UI.Visible)
-			return
+local function RefreshBallCache()
+	table.clear(Engine.BallCache)
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if IsRealBasketball(obj) then
+			table.insert(Engine.BallCache, obj)
 		end
-
-		if not gp and input.KeyCode == Engine.Config.Movement.ToggleKey then
-			local newState = not Engine.Config.Movement.Enabled
-			Engine.Config.Movement.Enabled = newState
-			SyncUIElements()
-			NotificationManager:Notify("Speed Bypass", newState and "Velocity Boost Engaged" or "Bypass Inactive", 2, newState and "Success" or "Warning")
-			return
-		end
-
-		if not UI.Visible or UI.IsAnimating then return end
-
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			local m = UserInputService:GetMouseLocation()
-			local baseWin = UI.Window.Position
-
-			for _, tab in ipairs(UI.Tabs) do
-				local tpos = baseWin + Vector2.new(12, 70 + (tab.Index - 1) * 44)
-				if IsInBounds(m, tpos, Vector2.new(156, 40)) then
-					tab:Show()
-					return
+	end
+end
+local function RefreshHoopCache()
+	table.clear(Engine.HoopCache)
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			local name = obj.Name:lower()
+			if name:find("rim") or name:find("hoop") or name:find("net") or name:find("goal") or name:find("ring") then
+				local parentName = obj.Parent and obj.Parent.Name:lower() or ""
+				if not parentName:find("ball") and not name:find("ball") then
+					table.insert(Engine.HoopCache, obj)
 				end
 			end
-
-			if IsInBounds(m, baseWin, Vector2.new(UI.Window.Size.X, 54)) then
-				UI.Dragging = true
-				UI.DragOffset = baseWin - m
-				return
+		end
+	end
+end
+RefreshBallCache()
+RefreshHoopCache()
+table.insert(Engine.Connections, Workspace.DescendantAdded:Connect(function(child)
+	if IsRealBasketball(child) then
+		if not table.find(Engine.BallCache, child) then
+			table.insert(Engine.BallCache, child)
+		end
+	end
+end))
+table.insert(Engine.Connections, Workspace.DescendantRemoving:Connect(function(child)
+	for i = #Engine.BallCache, 1, -1 do
+		if Engine.BallCache[i] == child then
+			table.remove(Engine.BallCache, i)
+		end
+	end
+	if Engine.OriginalBallData[child] then
+		Engine.OriginalBallData[child] = nil
+	end
+end))
+task.spawn(function()
+	while Engine.Active do
+		task.wait(0.75)
+		if Engine.Config.BallMods.HitboxEnabled or Engine.Config.StealReach.Enabled then
+			for _, obj in ipairs(Workspace:GetChildren()) do
+				if IsRealBasketball(obj) and not table.find(Engine.BallCache, obj) then
+					table.insert(Engine.BallCache, obj)
+				end
 			end
-
-			if UI.CurrentTab then
-				for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
-					if dd.Open then
-						for _, opt in ipairs(dd.Options) do
-							local p, s = opt.Bounds()
-							if IsInBounds(m, p, s) then
-								dd:Select(opt.Value)
-								return
+		end
+	end
+end)
+table.insert(Engine.Connections, RunService.Stepped:Connect(function()
+	if Engine.Config.BallMods.HitboxEnabled then
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent then
+				ball.CanCollide = false
+				ball.Massless = true
+			end
+		end
+	end
+end))
+local function GetAttackingHoop(oppPosition)
+	local closestHoop, minDist = nil, math.huge
+	for _, hoop in ipairs(Engine.HoopCache) do
+		if hoop and hoop.Parent then
+			local dist = (hoop.Position - oppPosition).Magnitude
+			if dist < minDist and dist > 3 then
+				minDist = dist
+				closestHoop = hoop
+			end
+		end
+	end
+	return closestHoop
+end
+local CachedShootRemotes = {}
+local function FindShootRemotes()
+	if #CachedShootRemotes > 0 then return CachedShootRemotes end
+	local knitPackages = ReplicatedStorage:FindFirstChild("Packages")
+	if knitPackages and knitPackages:FindFirstChild("Knit") then
+		local knit = knitPackages.Knit
+		if knit:FindFirstChild("Services") then
+			for _, s in ipairs(knit.Services:GetChildren()) do
+				local re = s:FindFirstChild("RE")
+				if re then
+					for _, remote in ipairs(re:GetChildren()) do
+						local rName = remote.Name:lower()
+						if rName:find("shoot") or rName:find("shot") or rName:find("release") then
+							table.insert(CachedShootRemotes, remote)
+						end
+					end
+				end
+			end
+		end
+	end
+	for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+		if obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") then
+			local rName = obj.Name:lower()
+			if rName == "shoot" or rName == "shot" or rName == "shooting" or rName == "releaseshot" then
+				if not table.find(CachedShootRemotes, obj) then
+					table.insert(CachedShootRemotes, obj)
+				end
+			end
+		end
+	end
+	return CachedShootRemotes
+end
+local function PlayerHasBall(player)
+	player = player or LocalPlayer
+	local char = player.Character
+	if not char then return false end
+	if char:GetAttribute("HasBall") == true or char:GetAttribute("HoldingBall") == true or char:GetAttribute("Dribbling") == true then
+		return true
+	end
+	local bTool = char:FindFirstChild("Basketball") or char:FindFirstChildOfClass("Tool")
+	if bTool and bTool.Name:lower():find("ball") then return true end
+	for _, part in ipairs(char:GetChildren()) do
+		if part:IsA("BasePart") and part.Name:lower():find("ball") then
+			return true
+		end
+		for _, child in ipairs(part:GetChildren()) do
+			if (child:IsA("Weld") or child:IsA("Motor6D") or child:IsA("WeldConstraint")) and child.Part1 and child.Part1.Name:lower():find("ball") then
+				return true
+			end
+		end
+	end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if root then
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent and (ball.Position - root.Position).Magnitude <= 4.2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local function GetPlayerFromModel(model)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character == model then return plr end
+	end
+	return nil
+end
+local function IsOnDifferentTeam(model)
+	local otherPlayer = GetPlayerFromModel(model)
+	if not otherPlayer then return true end
+	if not LocalPlayer.Team or not otherPlayer.Team then
+		return otherPlayer ~= LocalPlayer
+	end
+	return LocalPlayer.Team ~= otherPlayer.Team
+end
+local function FindOpponentWithBall()
+	local myChar = LocalPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return nil, nil end
+	local bestOpponent = nil
+	local bestOpponentRoot = nil
+	local closestBallDistance = math.huge
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			if IsOnDifferentTeam(plr.Character) then
+				local oppChar = plr.Character
+				local oppRoot = oppChar.HumanoidRootPart
+				local oppHum = oppChar:FindFirstChildOfClass("Humanoid")
+				if oppHum and oppHum.Health > 0 and PlayerHasBall(plr) then
+					local dist = (oppRoot.Position - myRoot.Position).Magnitude
+					if dist < closestBallDistance then
+						closestBallDistance = dist
+						bestOpponent = oppChar
+						bestOpponentRoot = oppRoot
+					end
+				end
+			end
+		end
+	end
+	if bestOpponent and bestOpponentRoot then
+		return bestOpponent, bestOpponentRoot
+	end
+	for _, ball in ipairs(Engine.BallCache) do
+		if ball and ball.Parent then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+					if IsOnDifferentTeam(plr.Character) then
+						local oppChar = plr.Character
+						local oppRoot = oppChar.HumanoidRootPart
+						local oppHum = oppChar:FindFirstChildOfClass("Humanoid")
+						if oppHum and oppHum.Health > 0 then
+							local ballDistToOpp = (ball.Position - oppRoot.Position).Magnitude
+							if ballDistToOpp <= 6.0 then
+								local distToMe = (oppRoot.Position - myRoot.Position).Magnitude
+								if distToMe < closestBallDistance then
+									closestBallDistance = distToMe
+									bestOpponent = oppChar
+									bestOpponentRoot = oppRoot
+								end
 							end
 						end
 					end
-					local p, s = dd.MainBounds()
-					if IsInBounds(m, p, s) then
-						dd:Toggle()
-						return
-					end
 				end
-
-				for _, dd in ipairs(UI.CurrentTab.Dropdowns) do
-					if dd.Open then dd:Toggle() end
-				end
-
-				for _, elem in ipairs(UI.CurrentTab.Elements) do
-					if elem.Click and elem.Bounds then
-						local p, s = elem.Bounds()
-						if s ~= Vector2.new(0, 0) and IsInBounds(m, p, s) then
-							elem:Click()
-							return
-						end
-					end
-					if elem.UpdateFill and elem.Bounds then
-						local p, s = elem.Bounds()
-						if IsInBounds(m, p, s) then
-							elem.Dragging = true
-							UI.ActiveSlider = elem
-							elem:UpdateFill(m.X)
-							return
-						end
+			end
+		end
+	end
+	if bestOpponent and bestOpponentRoot then
+		return bestOpponent, bestOpponentRoot
+	end
+	local nearestOpp, minOppDist = nil, Engine.Config.AutoGuard.MaxRange
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+			if IsOnDifferentTeam(plr.Character) then
+				local oppChar = plr.Character
+				local oppRoot = oppChar.HumanoidRootPart
+				local oppHum = oppChar:FindFirstChildOfClass("Humanoid")
+				if oppHum and oppHum.Health > 0 then
+					local d = (oppRoot.Position - myRoot.Position).Magnitude
+					if d < minOppDist then
+						minOppDist = d
+						nearestOpp = oppChar
 					end
 				end
 			end
 		end
-	end))
-
-	table.insert(Engine.Connections, UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
-			UI.Dragging = false
-			if UI.ActiveSlider then
-				UI.ActiveSlider.Dragging = false
-				UI.ActiveSlider = nil
-			end
-		end
-	end))
-
-	table.insert(Engine.Connections, UserInputService.InputChanged:Connect(function(input)
-		if not UI.Visible or UI.IsAnimating then return end
-
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			local m = UserInputService:GetMouseLocation()
-			if UI.Dragging then
-				local newPos = m + UI.DragOffset
-				UI.SavedPosition = newPos
-				UI:Reposition(newPos)
-			elseif UI.ActiveSlider and UI.ActiveSlider.Dragging then
-				UI.ActiveSlider:UpdateFill(m.X)
-			end
-		end
-	end))
+	end
+	if nearestOpp then
+		return nearestOpp, nearestOpp.HumanoidRootPart
+	end
+	return nil, nil
 end
-
--- // ==============================================================================
--- // SUB-MILLISECOND 320MS AUTO-GREEN ENGINE
--- // ==============================================================================
-local AutoGreen = {
-	IsHolding = false,
+local function DetectBallHand(char)
+	char = char or LocalPlayer.Character
+	if not char then return "right" end
+	local tool = char:FindFirstChild("Basketball") or char:FindFirstChildOfClass("Tool")
+	if tool then
+		local handle = tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if handle and root then
+			local rel = root.CFrame:ToObjectSpace(handle.CFrame)
+			return rel.X > 0 and "right" or "left"
+		end
+	end
+	return "right"
+end
+local function ProtectDefenderHumanoid(hum)
+	if not hum then return end
+	if Engine.Config.AutoGuard.AntiAnkleBreak then
+		pcall(function()
+			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+			hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+			hum.PlatformStanding = false
+		end)
+	end
+end
+local ArmPartNames = {
+	"RightHand", "LeftHand",
+	"RightLowerArm", "LeftLowerArm",
+	"RightUpperArm", "LeftUpperArm",
+	"Right Arm", "Left Arm",
+	"Right Leg", "Left Leg"
+}
+local function RestoreArms(character)
+	character = character or LocalPlayer.Character
+	if not character then return end
+	for part, orig in pairs(Engine.OriginalArmData) do
+		if part and part.Parent then
+			pcall(function()
+				part.Size = orig.Size
+				part.Transparency = orig.Transparency
+				part.CanCollide = orig.CanCollide
+				part.Massless = orig.Massless
+			end)
+		end
+	end
+	table.clear(Engine.OriginalArmData)
+end
+local function ApplyArmReach(character)
+	if not Engine.Config.StealReach.Enabled then return end
+	character = character or LocalPlayer.Character
+	if not character then return end
+	local mult = Engine.Config.StealReach.Multiplier
+	for _, name in ipairs(ArmPartNames) do
+		local part = character:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			if not Engine.OriginalArmData[part] then
+				Engine.OriginalArmData[part] = {
+					Size = part.Size,
+					Transparency = part.Transparency,
+					CanCollide = part.CanCollide,
+					Massless = part.Massless
+				}
+			end
+			pcall(function()
+				local orig = Engine.OriginalArmData[part]
+				part.Size = orig.Size * mult
+				part.Transparency = 1
+				part.CanCollide = false
+				part.CanTouch = true
+				part.Massless = true
+			end)
+		end
+	end
+end
+local function SetupCharacterReach(char)
+	task.wait(0.5)
+	if Engine.Config.StealReach.Enabled then
+		ApplyArmReach(char)
+	end
+	char.DescendantAdded:Connect(function(desc)
+		if Engine.Config.StealReach.Enabled and table.find(ArmPartNames, desc.Name) then
+			task.wait(0.1)
+			ApplyArmReach(char)
+		end
+	end)
+end
+if LocalPlayer.Character then SetupCharacterReach(LocalPlayer.Character) end
+table.insert(Engine.Connections, LocalPlayer.CharacterAdded:Connect(SetupCharacterReach))
+local AutoGreenState = {
 	ShotActive = false,
 	TargetReleaseTime = 0,
+	PendingPower = 1.0,
 	LastRelease = 0,
+	ShotQualityCycleToggle = false,
+	SuppressActive = false,
+	SuppressBallLeft = false,
+	SuppressStart = 0,
+	SuppressDeadline = 0,
+	RtWasDown = false,
+	GameFired = false,
+	ShootingFrame = nil,
+	ShootSignalConn = nil,
+	NextHookRetry = 0,
 }
-
-local function ExecuteShotRelease()
-	if (os.clock() - AutoGreen.LastRelease) < 0.2 then return end
-	AutoGreen.LastRelease = os.clock()
-	AutoGreen.ShotActive = false
-	AutoGreen.IsHolding = false
-
-	VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-	VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-
-	local m = UserInputService:GetMouseLocation()
-	VirtualInputManager:SendMouseButtonEvent(m.X, m.Y, 0, false, game, 1)
-
-	if mouse1up then mouse1up() end
-	if mouserelease then mouserelease(0) end
-end
-
-table.insert(Engine.Connections, UserInputService.InputBegan:Connect(function(input, gp)
-	if gp or not Engine.Config.AutoGreen.Enabled then return end
-	if IsMouseOverUI() then return end
-
-	if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		AutoGreen.IsHolding = true
-		AutoGreen.ShotActive = true
-
-		local holdSeconds = (PERFECT_GREEN_BASE_MS / 1000) * (Engine.Config.AutoGreen.ShotPercent / 100)
-		AutoGreen.TargetReleaseTime = os.clock() + holdSeconds
-	end
-end))
-
-table.insert(Engine.Connections, UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		AutoGreen.IsHolding = false
-	end
-end))
-
-table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
-	if AutoGreen.ShotActive and os.clock() >= AutoGreen.TargetReleaseTime then
-		ExecuteShotRelease()
-	end
-end))
-
--- // ==============================================================================
--- // RAPID AUTO SHIFT-LOCK & JITTER-DRIBBLE ENGINE
--- // ==============================================================================
-local ShiftLockState = {
-	LastTick = 0,
-	JitterToggle = false,
-}
-
-local function ShiftLockLoop()
-	if not Engine.Config.ShiftLock.Enabled then return end
-
+local function AG_GetShootingGui()
+	local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pGui then return nil, nil end
+	local shooting = nil
 	pcall(function()
-		local char = LocalPlayer.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-		if char and root and hum and (hum.Health > 0) then
-			local now = os.clock()
+		if pGui:FindFirstChild("Visual") then
+			shooting = pGui.Visual:FindFirstChild("Shooting")
+		end
+	end)
+	if not shooting then
+		shooting = pGui:FindFirstChild("Shooting", true)
+	end
+	if not shooting then return nil, nil end
+	return shooting, shooting:FindFirstChild("Bar")
+end
+local function IsBallInHand()
+	local char = LocalPlayer.Character
+	if not char then return false end
+	if char:FindFirstChild("Basketball") then return true end
+	local tool = char:FindFirstChildOfClass("Tool")
+	if tool and tool.Name:lower():find("ball") then return true end
+	if char:GetAttribute("HasBall") == true or char:GetAttribute("HoldingBall") == true then
+		return true
+	end
+	return false
+end
+local function ForceHideShootingMeter()
+	local shooting, bar = AG_GetShootingGui()
+	if not shooting then return end
+	if shooting.Visible then
+		pcall(function() shooting.Visible = false end)
+	end
+	if bar then
+		pcall(function()
+			bar.Size = UDim2.fromScale(0, 1)
+		end)
+	end
+end
+local function BeginPostShotSuppression()
+	AutoGreenState.SuppressActive = true
+	AutoGreenState.SuppressBallLeft = false
+	AutoGreenState.SuppressStart = os.clock()
+	AutoGreenState.SuppressDeadline = os.clock() + 3.0
+	AutoGreenState.ShotActive = false
+	ForceHideShootingMeter()
+end
+local function EndPostShotSuppression()
+	AutoGreenState.SuppressActive = false
+	AutoGreenState.SuppressBallLeft = false
+	AutoGreenState.SuppressStart = 0
+	AutoGreenState.SuppressDeadline = 0
+end
+local function TriggerDirectMeterFill(fillPower)
+	if not Engine.Config.AutoGreen.DirectMeterFill then return end
+	local _, bar = AG_GetShootingGui()
+	if not bar then return end
+	pcall(function()
+		fillPower = fillPower or 1.0
+		bar:TweenSize(UDim2.fromScale(fillPower, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Linear, Engine.Config.AutoGreen.TweenTime, true)
+		bar.Size = UDim2.fromScale(fillPower, 1)
+	end)
+end
+local function ExecuteShotRelease()
+	local now = os.clock()
+	if (now - AutoGreenState.LastRelease) < 0.12 then return end
+	AutoGreenState.LastRelease = now
+	AutoGreenState.ShotActive = false
+	if AutoGreenState.GameFired or AutoGreenState.SuppressActive or not IsBallInHand() then
+		BeginPostShotSuppression()
+		return
+	end
+	local finalPower = AutoGreenState.PendingPower or Engine.Config.AutoGreen.ShotPower
+	local shotFired = false
+	if Engine.Config.AutoGreen.UseKnitRemote then
+		for _, rem in ipairs(FindShootRemotes()) do
+			pcall(function()
+				if rem:IsA("RemoteEvent") then
+					rem:FireServer(finalPower)
+					shotFired = true
+				elseif rem:IsA("RemoteFunction") then
+					rem:InvokeServer(finalPower)
+					shotFired = true
+				end
+			end)
+		end
+	end
+	if Engine.Config.AutoGreen.AutoReleaseInput and not shotFired then
+		pcall(function()
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR2, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonX, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonA, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
+		end)
+		shotFired = true
+	end
+	if shotFired then
+		BeginPostShotSuppression()
+	end
+end
+local function StartShotTiming()
+	if not Engine.Config.AutoGreen.Enabled then return end
+	if AutoGreenState.SuppressActive then return end
+	if AutoGreenState.ShotActive then return end
+	if not IsBallInHand() then return end
+	local power
+	if Engine.Config.AutoGreen.CycleShotQuality then
+		power = AutoGreenState.ShotQualityCycleToggle and 0.95 or 1.0
+		AutoGreenState.ShotQualityCycleToggle = not AutoGreenState.ShotQualityCycleToggle
+	else
+		power = Engine.Config.AutoGreen.ShotPower
+	end
+	AutoGreenState.PendingPower = power
+	AutoGreenState.GameFired = false
+	AutoGreenState.ShotActive = true
+	AutoGreenState.TargetReleaseTime = os.clock() + (Engine.Config.AutoGreen.ShotDelayMs / 1000)
+	TriggerDirectMeterFill(power)
+end
+local function HookMobileShootButton()
+	pcall(function()
+		local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if pGui and pGui:FindFirstChild("Main") and pGui.Main:FindFirstChild("Mobile") then
+			local btn = pGui.Main.Mobile.Holder.Shoot
+			if btn and not btn:GetAttribute("CoreHooked") then
+				btn:SetAttribute("CoreHooked", true)
+				for _, event in ipairs({"MouseButton1Click", "MouseButton1Down", "Activated"}) do
+					btn[event]:Connect(function()
+						StartShotTiming()
+					end)
+				end
+			end
+		end
+	end)
+end
+local function HookShootingSignal()
+	local shooting = AG_GetShootingGui()
+	if not shooting then return end
+	if AutoGreenState.ShootingFrame == shooting and AutoGreenState.ShootSignalConn then
+		return
+	end
+	if AutoGreenState.ShootSignalConn then
+		pcall(function() AutoGreenState.ShootSignalConn:Disconnect() end)
+		AutoGreenState.ShootSignalConn = nil
+	end
+	AutoGreenState.ShootingFrame = shooting
+	AutoGreenState.ShootSignalConn = shooting:GetPropertyChangedSignal("Visible"):Connect(function()
+		if shooting.Visible == true then
+			if AutoGreenState.SuppressActive then
+				pcall(function() shooting.Visible = false end)
+				return
+			end
+			StartShotTiming()
+		else
+			if AutoGreenState.ShotActive then
+				AutoGreenState.GameFired = true
+				BeginPostShotSuppression()
+			end
+		end
+	end)
+end
+table.insert(Engine.Connections, UserInputService.InputBegan:Connect(function(input, gp)
+	if not Engine.Config.AutoGreen.Enabled then return end
+	local isControllerShoot = (GamepadShootKeyCodes[input.KeyCode] == true)
+	local isKbmShoot = (input.KeyCode == Enum.KeyCode.E) or (input.UserInputType == Enum.UserInputType.MouseButton1)
+	if isControllerShoot or (isKbmShoot and not gp) then
+		StartShotTiming()
+	end
+end))
+table.insert(Engine.Connections, UserInputService.InputChanged:Connect(function(input, gp)
+	if not Engine.Config.AutoGreen.Enabled then return end
+	if input.KeyCode == Enum.KeyCode.ButtonR2 then
+		local z = input.Position.Z
+		if z > 0.25 then
+			if not AutoGreenState.RtWasDown then
+				AutoGreenState.RtWasDown = true
+				StartShotTiming()
+			end
+		elseif z < 0.15 then
+			AutoGreenState.RtWasDown = false
+		end
+	end
+end))
+table.insert(Engine.Connections, LocalPlayer.ChildAdded:Connect(function(c)
+	if c:IsA("PlayerGui") then
+		task.wait(0.5)
+		HookMobileShootButton()
+		HookShootingSignal()
+	end
+end))
+HookMobileShootButton()
+HookShootingSignal()
+table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	if now >= AutoGreenState.NextHookRetry then
+		AutoGreenState.NextHookRetry = now + 0.25
+		HookShootingSignal()
+		HookMobileShootButton()
+	end
+	if AutoGreenState.ShotActive and not IsBallInHand() then
+		AutoGreenState.GameFired = true
+		BeginPostShotSuppression()
+	end
+	if AutoGreenState.SuppressActive then
+		local hasBall = IsBallInHand()
+		if not hasBall then
+			AutoGreenState.SuppressBallLeft = true
+		elseif AutoGreenState.SuppressBallLeft or (now - AutoGreenState.SuppressStart) >= 0.7 then
+			EndPostShotSuppression()
+		end
+		if AutoGreenState.SuppressActive then
+			if now >= AutoGreenState.SuppressDeadline then
+				EndPostShotSuppression()
+			else
+				ForceHideShootingMeter()
+			end
+		end
+	end
+	if AutoGreenState.ShotActive and now >= AutoGreenState.TargetReleaseTime then
+		if AutoGreenState.SuppressActive or AutoGreenState.GameFired or not IsBallInHand() then
+			AutoGreenState.ShotActive = false
+			if not AutoGreenState.SuppressActive then
+				BeginPostShotSuppression()
+			end
+		else
+			ExecuteShotRelease()
+		end
+	end
+end))
+local function Notify(title, message, duration, nType)
+	duration = duration or 3
+	local accentCol = Engine.Config.UI.Accent
+	if nType == "Success" then accentCol = Color3.fromRGB(52, 211, 153)
+	elseif nType == "Warning" then accentCol = Color3.fromRGB(251, 191, 36)
+	elseif nType == "Error" then accentCol = Color3.fromRGB(251, 113, 133) end
+	if Hub then
+		Hub:Notify({
+			Title = string.upper(tostring(title)),
+			Text = tostring(message),
+			Duration = duration,
+			Accent = accentCol,
+		})
+	end
+end
+local PhantomContainer = Instance.new("Folder")
+PhantomContainer.Name = "CorePhantomHitboxes"
+PhantomContainer.Parent = Workspace.Terrain
+local function RemovePhantomHitbox(player)
+	if Engine.PhantomGuardHitboxes[player] then
+		pcall(function() Engine.PhantomGuardHitboxes[player]:Destroy() end)
+		Engine.PhantomGuardHitboxes[player] = nil
+	end
+end
+local function ClearAllPhantomHitboxes()
+	for p, _ in pairs(Engine.PhantomGuardHitboxes) do RemovePhantomHitbox(p) end
+	table.clear(Engine.PhantomGuardHitboxes)
+end
+local function GetOrCreatePhantomHitbox(player)
+	if Engine.PhantomGuardHitboxes[player] and Engine.PhantomGuardHitboxes[player].Parent then
+		return Engine.PhantomGuardHitboxes[player]
+	end
+	local phantom = Instance.new("Part")
+	phantom.Name = "GuardHitbox_" .. player.Name
+	phantom.Shape = Enum.PartType.Ball
+	phantom.Material = Enum.Material.ForceField
+	phantom.Color = Engine.Config.UI.Accent
+	phantom.Transparency = Engine.Config.GuardHitbox.Transparency
+	phantom.CanCollide = false
+	phantom.CanTouch = true
+	phantom.CanQuery = false
+	phantom.CastShadow = false
+	phantom.Massless = true
+	phantom.Anchored = true
+	phantom.Parent = PhantomContainer
+	Engine.PhantomGuardHitboxes[player] = phantom
+	return phantom
+end
+local function RegisterPlayerLifecycle(player)
+	player.CharacterRemoving:Connect(function()
+		RemovePhantomHitbox(player)
+	end)
+end
+for _, p in ipairs(Players:GetPlayers()) do RegisterPlayerLifecycle(p) end
+table.insert(Engine.Connections, Players.PlayerAdded:Connect(RegisterPlayerLifecycle))
+table.insert(Engine.Connections, Players.PlayerRemoving:Connect(function(p)
+	RemovePhantomHitbox(p)
+end))
+KeybindHudGui = Instance.new("ScreenGui")
+KeybindHudGui.Name = "CoreKeybindHUD"
+KeybindHudGui.ResetOnSpawn = false
+KeybindHudGui.DisplayOrder = 999998
+KeybindHudGui.Parent = GetSafeGuiParent()
+local KeybindHudFrame = Instance.new("Frame")
+KeybindHudFrame.Name = "HUD"
+KeybindHudFrame.Size = UDim2.new(0, 230, 0, 36)
+KeybindHudFrame.Position = UDim2.new(0, 20, 0.45, 0)
+KeybindHudFrame.BackgroundColor3 = Color3.fromRGB(14, 14, 22)
+KeybindHudFrame.BackgroundTransparency = 0.15
+KeybindHudFrame.BorderSizePixel = 0
+KeybindHudFrame.Active = true
+KeybindHudFrame.ClipsDescendants = true
+KeybindHudFrame.Parent = KeybindHudGui
+local HudCorner = Instance.new("UICorner")
+HudCorner.CornerRadius = UDim.new(0, 12)
+HudCorner.Parent = KeybindHudFrame
+local HudStroke = Instance.new("UIStroke")
+HudStroke.Thickness = 1.2
+HudStroke.Color = Engine.Config.UI.Accent
+HudStroke.Parent = KeybindHudFrame
+RegisterThemedElement(HudStroke, "Accents", "Color")
+local HudHeader = Instance.new("Frame")
+HudHeader.Size = UDim2.new(1, 0, 0, 28)
+HudHeader.BackgroundTransparency = 1
+HudHeader.Parent = KeybindHudFrame
+local HudTitle = Instance.new("TextLabel")
+HudTitle.Text = "ACTIVE KEYBINDS"
+HudTitle.Font = Enum.Font.GothamBold
+HudTitle.TextSize = 11
+HudTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+HudTitle.Position = UDim2.new(0, 12, 0, 6)
+HudTitle.Size = UDim2.new(1, -24, 0, 16)
+HudTitle.TextXAlignment = Enum.TextXAlignment.Left
+HudTitle.BackgroundTransparency = 1
+HudTitle.Parent = HudHeader
+local HudDivider = Instance.new("Frame")
+HudDivider.Size = UDim2.new(1, -24, 0, 1)
+HudDivider.Position = UDim2.new(0, 12, 0, 27)
+HudDivider.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+HudDivider.BorderSizePixel = 0
+HudDivider.Parent = HudHeader
+local HudList = Instance.new("Frame")
+HudList.Position = UDim2.new(0, 12, 0, 34)
+HudList.Size = UDim2.new(1, -24, 0, 0)
+HudList.AutomaticSize = Enum.AutomaticSize.Y
+HudList.BackgroundTransparency = 1
+HudList.Parent = KeybindHudFrame
+local HudLayout = Instance.new("UIListLayout")
+HudLayout.SortOrder = Enum.SortOrder.LayoutOrder
+HudLayout.Padding = UDim.new(0, 4)
+HudLayout.Parent = HudList
+local LastKeybindHudSignature = nil
+local function RefreshKeybindHUD(force)
+	local signatureParts = { tostring(Engine.Config.UI.KeybindHUD) }
+	for _, item in ipairs(KeybindRegistry) do
+		local key = item.GetKey and item.GetKey() or Enum.KeyCode.None
+		local active = item.GetActive and item.GetActive() or false
+		table.insert(signatureParts, tostring(item.Name) .. "=" .. tostring(key and key.Name or "None") .. ":" .. tostring(active))
+	end
+	local signature = table.concat(signatureParts, "|")
+	if not force and signature == LastKeybindHudSignature then
+		return
+	end
+	LastKeybindHudSignature = signature
+	for _, child in ipairs(HudList:GetChildren()) do
+		if child:IsA("Frame") then child:Destroy() end
+	end
+	local count = 0
+	for _, item in ipairs(KeybindRegistry) do
+		if item.GetKey and item.GetKey() ~= Enum.KeyCode.None then
+			count = count + 1
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, 0, 0, 20)
+			row.BackgroundTransparency = 1
+			row.Parent = HudList
+			local formattedKey = FormatKeyName(item.GetKey())
+			local active = item.GetActive and item.GetActive() or false
+			local tag = Instance.new("TextLabel")
+			tag.Text = "[" .. formattedKey .. "] " .. item.Name
+			tag.Font = Enum.Font.GothamMedium
+			tag.TextSize = 11
+			tag.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 150, 175)
+			tag.TextXAlignment = Enum.TextXAlignment.Left
+			tag.TextYAlignment = Enum.TextYAlignment.Center
+			tag.Size = UDim2.new(1, -65, 1, 0)
+			tag.Position = UDim2.new(0, 0, 0, 0)
+			tag.BackgroundTransparency = 1
+			tag.TextTruncate = Enum.TextTruncate.AtEnd
+			tag.TextWrapped = false
+			tag.ClipsDescendants = true
+			tag.Parent = row
+			local stateLbl = Instance.new("TextLabel")
+			stateLbl.Text = active and "[ACTIVE]" or "[OFF]"
+			stateLbl.Font = Enum.Font.GothamBold
+			stateLbl.TextSize = 10
+			stateLbl.TextColor3 = active and Color3.fromRGB(52, 211, 153) or Color3.fromRGB(110, 110, 130)
+			stateLbl.TextXAlignment = Enum.TextXAlignment.Right
+			stateLbl.TextYAlignment = Enum.TextYAlignment.Center
+			stateLbl.Size = UDim2.new(0, 60, 1, 0)
+			stateLbl.Position = UDim2.new(1, -60, 0, 0)
+			stateLbl.BackgroundTransparency = 1
+			stateLbl.TextWrapped = false
+			stateLbl.Parent = row
+		end
+	end
+	local targetH = 44 + (count * 24)
+	KeybindHudFrame.Visible = Engine.Config.UI.KeybindHUD and (count > 0)
+	TweenService:Create(KeybindHudFrame, TweenInfo.new(0.2), {Size = UDim2.new(0, 230, 0, targetH)}):Play()
+end
+local hudDragging, hudDragStart, hudStartPos
+KeybindHudFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		hudDragging = true
+		hudDragStart = input.Position
+		hudStartPos = KeybindHudFrame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then hudDragging = false end
+		end)
+	end
+end)
+KeybindHudFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if hudDragging then
+			local delta = input.Position - hudDragStart
+			KeybindHudFrame.Position = UDim2.new(hudStartPos.X.Scale, hudStartPos.X.Offset + delta.X, hudStartPos.Y.Scale, hudStartPos.Y.Offset + delta.Y)
+		end
+	end
+end)
+local LastGuardOpponentPos = nil
+local LastJumpBlockTime = 0
+local IsCurrentlyContesting = false
+local MovementState = { LastTick = 0 }
+local DTCState = { LastTick = 0, StepToggle = false }
+local PostState = { LastTick = 0 }
+local MoveRayParams = RaycastParams.new()
+MoveRayParams.FilterType = Enum.RaycastFilterType.Exclude
+local function UpdateMovementRayFilter(char)
+	if char then MoveRayParams.FilterDescendantsInstances = {char} end
+end
+UpdateMovementRayFilter(LocalPlayer.Character)
+table.insert(Engine.Connections, LocalPlayer.CharacterAdded:Connect(UpdateMovementRayFilter))
+table.insert(Engine.Connections, RunService.Heartbeat:Connect(function(dt)
+	if not Engine.Active then return end
+	local now = os.clock()
+	Engine.HasBall = PlayerHasBall(LocalPlayer)
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if Engine.Config.BallMods.HitboxEnabled then
+		local scale = Engine.Config.BallMods.BallScale
+		local transparency = Engine.Config.BallMods.HitboxTransparency
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent then
+				local origSize = ball:GetAttribute("CoreOriginalSize")
+				local mesh = ball:FindFirstChildOfClass("SpecialMesh")
+				local origMeshScale = ball:GetAttribute("CoreOriginalMeshScale")
+				if not origSize then
+					local currentSize = ball.Size
+					if currentSize.X > 4 or currentSize.Y > 4 or currentSize.Z > 4 then
+						origSize = Vector3.new(1.3, 1.3, 1.3)
+					else
+						origSize = currentSize
+					end
+					ball:SetAttribute("CoreOriginalSize", origSize)
+					if mesh then
+						origMeshScale = mesh.Scale
+						if origMeshScale.X > 4 or origMeshScale.Y > 4 or origMeshScale.Z > 4 then
+							origMeshScale = Vector3.new(1, 1, 1)
+						end
+						ball:SetAttribute("CoreOriginalMeshScale", origMeshScale)
+					end
+				end
+				if not Engine.OriginalBallData[ball] then
+					Engine.OriginalBallData[ball] = {
+						Size = origSize,
+						Transparency = ball.Transparency,
+						CanCollide = ball.CanCollide,
+						MeshScale = origMeshScale or Vector3.new(1, 1, 1)
+					}
+				end
+				pcall(function()
+					local targetSize = origSize * scale
+					if (ball.Size - targetSize).Magnitude > 0.05 then
+						ball.Size = targetSize
+					end
+					ball.CanTouch = true
+					ball.CanCollide = false
+					ball.Transparency = transparency
+					if mesh and origMeshScale then
+						mesh.Scale = Engine.Config.BallMods.VisualScaling and (origMeshScale * scale) or origMeshScale
+					end
+					if firetouchinterest and root and not Engine.HasBall then
+						local dist = (ball.Position - root.Position).Magnitude
+						if dist <= (origSize.X * scale * 0.6) + 4 then
+							firetouchinterest(root, ball, 0)
+							firetouchinterest(root, ball, 1)
+						end
+					end
+				end)
+			end
+		end
+	end
+	if Engine.Config.StealReach.Enabled and char and not Engine.HasBall then
+		local reachMult = Engine.Config.StealReach.Multiplier
+		local maxReachDist = reachMult * 3.5
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent then
+				local bPos = ball.Position
+				local rPos = root and root.Position or Vector3.zero
+				local distToBall = (bPos - rPos).Magnitude
+				if distToBall <= maxReachDist then
+					for _, name in ipairs(ArmPartNames) do
+						local armPart = char:FindFirstChild(name)
+						if armPart and armPart:IsA("BasePart") then
+							pcall(function()
+								if firetouchinterest then
+									firetouchinterest(armPart, ball, 0)
+									firetouchinterest(armPart, ball, 1)
+								end
+							end)
+						end
+					end
+				end
+			end
+		end
+	end
+	if Engine.Config.GuardHitbox.Enabled then
+		local sizeVal = Engine.Config.GuardHitbox.Size
+		local transVal = Engine.Config.GuardHitbox.Transparency
+		local targetMode = Engine.Config.GuardHitbox.TargetPart
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer and player.Character then
+				local pChar = player.Character
+				local pHum = pChar:FindFirstChildOfClass("Humanoid")
+				local targetPart = (targetMode == "HumanoidRootPart" and pChar:FindFirstChild("HumanoidRootPart"))
+					or (targetMode == "Torso" and (pChar:FindFirstChild("Torso") or pChar:FindFirstChild("UpperTorso")))
+					or (pChar:FindFirstChild("RightHand") or pChar:FindFirstChild("HumanoidRootPart"))
+				if targetPart and pHum and pHum.Health > 0 then
+					local phantom = GetOrCreatePhantomHitbox(player)
+					phantom.Size = Vector3.new(sizeVal, sizeVal, sizeVal)
+					phantom.CFrame = targetPart.CFrame
+					phantom.Transparency = transVal
+					phantom.Color = Engine.Config.UI.Accent
+					if firetouchinterest and #Engine.BallCache > 0 then
+						for _, ball in ipairs(Engine.BallCache) do
+							if ball and ball.Parent then
+								local dist = (ball.Position - targetPart.Position).Magnitude
+								if dist <= (sizeVal * 0.5) + 2 then
+									pcall(function()
+										firetouchinterest(targetPart, ball, 0)
+										firetouchinterest(targetPart, ball, 1)
+									end)
+								end
+							end
+						end
+					end
+				else
+					RemovePhantomHitbox(player)
+				end
+			end
+		end
+	else
+		if next(Engine.PhantomGuardHitboxes) ~= nil then ClearAllPhantomHitboxes() end
+	end
+	if not (char and root and hum and hum.Health > 0) then return end
+	if Engine.Config.AutoGuard.Enabled and Engine.Config.AutoGuard.Active and not Engine.HasBall then
+		ProtectDefenderHumanoid(hum)
+		local oppChar, oppRoot = FindOpponentWithBall()
+		if oppChar and oppRoot and oppRoot.Parent then
+			local oppHum = oppChar:FindFirstChildOfClass("Humanoid")
+			local currentOppPos = oppRoot.Position
+			local distToOpp = (root.Position - currentOppPos).Magnitude
+			if distToOpp <= Engine.Config.AutoGuard.MaxRange then
+				local rawVel = oppRoot.AssemblyLinearVelocity or Vector3.zero
+				local oppVel = Vector3.new(rawVel.X, 0, rawVel.Z)
+				if LastGuardOpponentPos then
+					local deltaPos = (currentOppPos - LastGuardOpponentPos)
+					local calcVel = Vector3.new(deltaPos.X, 0, deltaPos.Z) / math.max(dt, 0.001)
+					oppVel = oppVel:Lerp(calcVel, 0.4)
+				end
+				LastGuardOpponentPos = currentOppPos
+				local predOppPos = currentOppPos + (oppVel * Engine.Config.AutoGuard.PredictionTime)
+				local targetHoop = Engine.Config.AutoGuard.SmartHoopCutoff and GetAttackingHoop(currentOppPos)
+				local guardOffsetDir
+				if targetHoop then
+					local hoopFlat = Vector3.new(targetHoop.Position.X, currentOppPos.Y, targetHoop.Position.Z)
+					local toHoop = (hoopFlat - predOppPos)
+					if toHoop.Magnitude > 0.5 then
+						guardOffsetDir = toHoop.Unit
+					else
+						local oppLook = oppRoot.CFrame.LookVector
+						guardOffsetDir = Vector3.new(oppLook.X, 0, oppLook.Z).Unit
+					end
+				else
+					local oppLook = oppRoot.CFrame.LookVector
+					guardOffsetDir = Vector3.new(oppLook.X, 0, oppLook.Z).Unit
+				end
+				local targetGuardPos = predOppPos + (guardOffsetDir * Engine.Config.AutoGuard.GuardDistance)
+				targetGuardPos = Vector3.new(targetGuardPos.X, root.Position.Y, targetGuardPos.Z)
+				local moveVector = (targetGuardPos - root.Position)
+				local horizontalDist = Vector2.new(moveVector.X, moveVector.Z).Magnitude
+				local lookTarget = Vector3.new(currentOppPos.X, root.Position.Y, currentOppPos.Z)
+				hum.AutoRotate = false
+				local lookCF = CFrame.lookAt(root.Position, lookTarget)
+				root.CFrame = root.CFrame:Lerp(lookCF, 1 - math.exp(-25 * dt))
+				local mode = Engine.Config.AutoGuard.BypassMode
+				if mode == "Lockdown" then
+					if horizontalDist > 0.1 then
+						local speedMultiplier = Engine.Config.AutoGuard.SpeedBoost
+						if horizontalDist > 2.0 then speedMultiplier = speedMultiplier * 1.5 end
+						local lerpRate = 1 - math.exp(-18 * speedMultiplier * dt)
+						local nextPos = root.Position:Lerp(targetGuardPos, lerpRate)
+						root.CFrame = CFrame.lookAt(nextPos, lookTarget)
+						root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+					end
+				elseif mode == "Legit" then
+					if horizontalDist > 0.35 then
+						local moveDir = Vector3.new(moveVector.X, 0, moveVector.Z).Unit
+						hum:Move(moveDir, false)
+						local customSpeed = Engine.Config.AutoGuard.LegitSpeed or 18.0
+						local currentY = root.AssemblyLinearVelocity.Y
+						root.AssemblyLinearVelocity = Vector3.new(moveDir.X * customSpeed, currentY, moveDir.Z * customSpeed)
+					else
+						hum:Move(Vector3.zero, false)
+					end
+				elseif mode == "Magnetic" then
+					root.CFrame = CFrame.lookAt(targetGuardPos, lookTarget)
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+				if Engine.Config.AutoGuard.AutoFContest then
+					if not IsCurrentlyContesting then
+						IsCurrentlyContesting = true
+						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F, false, game)
+						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.ButtonR1, false, game)
+					end
+				end
+				if Engine.Config.AutoGuard.AutoJumpBlock and (now - LastJumpBlockTime > 0.85) then
+					local isOppJumping = (rawVel.Y > 3.0) or (oppHum and oppHum.FloorMaterial == Enum.Material.Air)
+					if isOppJumping and distToOpp <= 12 then
+						LastJumpBlockTime = now
+						task.spawn(function()
+							VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+							VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.ButtonA, false, game)
+							task.wait(0.12)
+							VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+							VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonA, false, game)
+						end)
+					end
+				end
+			else
+				if IsCurrentlyContesting then
+					IsCurrentlyContesting = false
+					VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+					VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
+				end
+			end
+		else
+			if IsCurrentlyContesting then
+				IsCurrentlyContesting = false
+				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
+			end
+			LastGuardOpponentPos = nil
+			if not Engine.Config.ShiftLock.Enabled then
+				hum.AutoRotate = true
+			end
+		end
+	else
+		if IsCurrentlyContesting then
+			IsCurrentlyContesting = false
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
+		end
+		LastGuardOpponentPos = nil
+	end
+	if Engine.Config.PostAimbot.Enabled and Engine.Config.PostAimbot.Active and (now - PostState.LastTick >= 0.03) then
+		PostState.LastTick = now
+		local closestOpp, minDist = nil, Engine.Config.PostAimbot.ActivationDistance
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+				if IsOnDifferentTeam(plr.Character) then
+					local eRoot = plr.Character.HumanoidRootPart
+					local d = (eRoot.Position - root.Position).Magnitude
+					if d < minDist then
+						closestOpp = eRoot
+						minDist = d
+					end
+				end
+			end
+		end
+		if closestOpp then
+			local dir = (closestOpp.Position - root.Position).Unit
+			local faceTarget = CFrame.new(root.Position, root.Position + dir)
+			if Engine.HasBall then
+				local hand = DetectBallHand(char)
+				local angle = (hand == "left") and 90 or -90
+				root.CFrame = faceTarget * CFrame.Angles(0, math.rad(angle), 0)
+			else
+				root.CFrame = faceTarget
+			end
+		end
+	end
+	if Engine.Config.ReboundSteal.Enabled then
+		local closestBall, closestDist = nil, math.huge
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent then
+				local dist = (ball.Position - root.Position).Magnitude
+				if dist < closestDist then
+					closestDist = dist
+					closestBall = ball
+				end
+			end
+		end
+		if closestBall then
+			local targetPos = closestBall.Position + (closestBall.CFrame.LookVector * Engine.Config.ReboundSteal.OffsetDistance)
+			root.CFrame = CFrame.new(targetPos)
+		end
+	end
+	if Engine.Config.AutoDTC.Enabled and Engine.HasBall and (now - DTCState.LastTick >= Engine.Config.AutoDTC.Interval) then
+		DTCState.LastTick = now
+		local moveDir = hum.MoveDirection
+		if moveDir.Magnitude > 0.05 then
+			DTCState.StepToggle = not DTCState.StepToggle
+			local mult = Engine.Config.AutoDTC.SpeedMultiplier
+			if Engine.Config.AutoDTC.Mode == "Direct-To-Chest" then
+				local rightVec = Camera.CFrame.RightVector
+				local sideDir = DTCState.StepToggle and rightVec or -rightVec
+				local combinedDir = (moveDir + (sideDir * 0.35)).Unit
+				root.AssemblyLinearVelocity = Vector3.new(combinedDir.X * (16 * mult), root.AssemblyLinearVelocity.Y, combinedDir.Z * (16 * mult))
+			elseif Engine.Config.AutoDTC.Mode == "Dribble Cancel" then
+				root.CFrame = root.CFrame + (moveDir * (mult * 0.22))
+			elseif Engine.Config.AutoDTC.Mode == "Glide Step" then
+				local flatVel = moveDir * (20 * mult)
+				root.AssemblyLinearVelocity = Vector3.new(flatVel.X, root.AssemblyLinearVelocity.Y, flatVel.Z)
+			end
+		end
+	end
+	if Engine.Config.Movement.Enabled and (now - MovementState.LastTick >= Engine.Config.Movement.Interval) then
+		MovementState.LastTick = now
+		local moveDir = hum.MoveDirection
+		local horizDir = Vector3.new(moveDir.X, 0, moveDir.Z)
+		if horizDir.Magnitude > 0.05 then
+			local normalSpeed = 16
+			local extraSpeed = normalSpeed * math.max(0, Engine.Config.Movement.SpeedMultiplier - 1.0)
+			local unitDir = horizDir.Unit
+			if Engine.Config.Movement.BypassMethod == "CFrame" then
+				local moveVec = unitDir * (extraSpeed * dt)
+				local hit = Workspace:Raycast(root.Position, moveVec * 1.5, MoveRayParams)
+				if not hit then root.CFrame = root.CFrame + moveVec end
+			elseif Engine.Config.Movement.BypassMethod == "Velocity" then
+				local curVel = root.AssemblyLinearVelocity
+				local targetVel = unitDir * (normalSpeed + extraSpeed)
+				root.AssemblyLinearVelocity = Vector3.new(targetVel.X, curVel.Y, targetVel.Z)
+			end
+		end
+	end
+end))
+local ShiftLockState = { LastTick = 0, JitterToggle = false }
+table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
+	if not Engine.Active then return end
+	local now = os.clock()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if Engine.Config.ShiftLock.Enabled and char and root and hum and hum.Health > 0 then
+		if Engine.Config.ShiftLock.OnlyOnBall and not Engine.HasBall then
+			if not (Engine.Config.AutoGuard.Enabled and Engine.Config.AutoGuard.Active and Engine.Config.AutoGuard.DefensiveStanceLock) then
+				hum.AutoRotate = true
+			end
+		else
 			local camLook = Camera.CFrame.LookVector
 			local flatLook = Vector3.new(camLook.X, 0, camLook.Z).Unit
-
 			if Engine.Config.ShiftLock.Mode == "Continuous" then
 				hum.AutoRotate = false
 				root.CFrame = CFrame.new(root.Position, root.Position + flatLook)
-
 			elseif Engine.Config.ShiftLock.Mode == "Rapid Pulse" then
 				if (now - ShiftLockState.LastTick) >= Engine.Config.ShiftLock.Interval then
 					ShiftLockState.LastTick = now
@@ -2141,366 +1436,971 @@ local function ShiftLockLoop()
 						root.CFrame = CFrame.new(root.Position, root.Position + flatLook)
 					end
 				end
-
 			elseif Engine.Config.ShiftLock.Mode == "Jitter Dribble" then
 				if (now - ShiftLockState.LastTick) >= Engine.Config.ShiftLock.Interval then
 					ShiftLockState.LastTick = now
 					ShiftLockState.JitterToggle = not ShiftLockState.JitterToggle
 					local angleOffset = math.rad(ShiftLockState.JitterToggle and Engine.Config.ShiftLock.JitterAngle or -Engine.Config.ShiftLock.JitterAngle)
 					local jitterLook = (CFrame.Angles(0, angleOffset, 0) * CFrame.new(Vector3.zero, flatLook)).LookVector
-
 					hum.AutoRotate = false
 					root.CFrame = CFrame.new(root.Position, root.Position + jitterLook)
 				end
 			end
 		end
-	end)
-end
-
-table.insert(Engine.Connections, RunService.RenderStepped:Connect(ShiftLockLoop))
-
--- // ==============================================================================
--- // UNDETECTED MOVEMENT BYPASS (WITH STEPPING INTERVAL)
--- // ==============================================================================
-local MovementState = {
-	LastTick = 0
-}
-
-local function MovementLoop(dt)
-	if not Engine.Config.Movement.Enabled then return end
-
-	local now = os.clock()
-	if (now - MovementState.LastTick) < Engine.Config.Movement.Interval then return end
-	MovementState.LastTick = now
-
-	pcall(function()
-		local char = LocalPlayer.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-		if char and root and hum and (hum.Health > 0) then
-			local moveDir = hum.MoveDirection
-			local horizontalDir = Vector3.new(moveDir.X, 0, moveDir.Z)
-
-			if horizontalDir.Magnitude > 0.05 then
-				local normalSpeed = 16
-				local extraMultiplier = math.max(0, Engine.Config.Movement.SpeedMultiplier - 1.0)
-				local extraSpeed = normalSpeed * extraMultiplier
-				local unitDir = horizontalDir.Unit
-				local deltaTime = dt or (1 / 60)
-
-				if Engine.Config.Movement.BypassMethod == "CFrame" then
-					local moveVec = unitDir * (extraSpeed * deltaTime)
-
-					local rayParams = RaycastParams.new()
-					rayParams.FilterDescendantsInstances = {char}
-					rayParams.FilterType = Enum.RaycastFilterType.Exclude
-
-					local hit = Workspace:Raycast(root.Position, moveVec * 1.5, rayParams)
-					if not hit then
-						root.CFrame = root.CFrame + moveVec
-					end
-				elseif Engine.Config.Movement.BypassMethod == "Velocity" then
-					local curVel = root.AssemblyLinearVelocity
-					local targetVel = unitDir * (normalSpeed + extraSpeed)
-					root.AssemblyLinearVelocity = Vector3.new(targetVel.X, curVel.Y, targetVel.Z)
-				end
-			end
-		end
-	end)
-end
-
-table.insert(Engine.Connections, RunService.Heartbeat:Connect(MovementLoop))
-
--- // ==============================================================================
--- // 2-SECOND ANIMATED SPLASH INTRO SCREEN
--- // ==============================================================================
-local function ShowSplashScreen(onFinish)
-	local screenW = Camera.ViewportSize.X
-	local screenH = Camera.ViewportSize.Y
-
-	local splashW, splashH = 460, 210
-	local splashPos = Vector2.new((screenW / 2) - (splashW / 2), (screenH / 2) - (splashH / 2))
-
-	local splashDrawings = {}
-	local function NewSplashDraw(drawType, props)
-		local d = Drawing.new(drawType)
-		for k, v in pairs(props or {}) do pcall(function() d[k] = v end) end
-		table.insert(splashDrawings, d)
-		return d
 	end
-
-	local blur = Instance.new("BlurEffect")
-	blur.Name = "CoreSplashBlur"
-	blur.Size = 0
-	blur.Parent = Lighting
-
-	local screenDim = NewSplashDraw("Square", {
-		Filled = true, Color = Color3.fromRGB(0, 0, 0),
-		Position = Vector2.new(0, 0), Size = Vector2.new(screenW, screenH),
-		Transparency = 0.75, Visible = true, ZIndex = 88
-	})
-
-	local glow = NewSplashDraw("Square", {
-		Filled = false, Thickness = 3, Color = Engine.Config.UI.Accent,
-		Position = splashPos - Vector2.new(2, 2), Size = Vector2.new(splashW + 4, splashH + 4),
-		Visible = true, ZIndex = 100
-	})
-	local bg = NewSplashDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Background,
-		Position = splashPos, Size = Vector2.new(splashW, splashH),
-		Visible = true, ZIndex = 101
-	})
-	local border = NewSplashDraw("Square", {
-		Filled = false, Thickness = 1, Color = Engine.Config.UI.Border,
-		Position = splashPos, Size = Vector2.new(splashW, splashH),
-		Visible = true, ZIndex = 102
-	})
-	local title = NewSplashDraw("Text", {
-		Text = "✦  C O R E  ✦", Size = 28, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.Text, Position = splashPos + Vector2.new(splashW / 2, 28),
-		Center = true, Visible = true, ZIndex = 103
-	})
-	local subtitle = NewSplashDraw("Text", {
-		Text = "BASKETBALL LEGENDS  •  320MS CALIBRATED", Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.AccentCyan, Position = splashPos + Vector2.new(splashW / 2, 68),
-		Center = true, Visible = true, ZIndex = 103
-	})
-
-	local trackW, trackH = 360, 6
-	local trackX = splashPos.X + (splashW / 2) - (trackW / 2)
-	local trackY = splashPos.Y + 120
-
-	local trackBg = NewSplashDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.CardBorder,
-		Position = Vector2.new(trackX, trackY), Size = Vector2.new(trackW, trackH),
-		Visible = true, ZIndex = 103
-	})
-	local trackFill = NewSplashDraw("Square", {
-		Filled = true, Color = Engine.Config.UI.Accent,
-		Position = Vector2.new(trackX, trackY), Size = Vector2.new(0, trackH),
-		Visible = true, ZIndex = 104
-	})
-	local statusText = NewSplashDraw("Text", {
-		Text = "INITIALIZING CORE SYSTEMS...", Size = 13, Outline = true, OutlineColor = Color3.new(0, 0, 0),
-		Color = Engine.Config.UI.SubText, Position = splashPos + Vector2.new(splashW / 2, 148),
-		Center = true, Visible = true, ZIndex = 103
-	})
-
-	TweenEngine:Create(0.4, Easing.EaseOutQuad, function(t)
-		blur.Size = Lerp(0, 24, t)
-	end)
-
-	TweenEngine:Create(2.0, Easing.EaseOutQuad, function(t)
-		trackFill.Size = Vector2.new(trackW * t, trackH)
-		if t < 0.35 then
-			statusText.Text = "CALIBRATING 320MS SHOT ENGINE..."
-		elseif t < 0.75 then
-			statusText.Text = "ARMING COLLISION-SAFE SPEED BYPASS..."
-		elseif t < 0.95 then
-			statusText.Text = "LOADING PRESETS & SECURITY PROFILES..."
-		else
-			statusText.Text = "READY  •  PRESS RIGHT-SHIFT"
-			statusText.Color = Engine.Config.UI.Success
-		end
-	end, function()
-		task.wait(0.15)
-
-		TweenEngine:Create(0.35, Easing.EaseOutQuad, function(t)
-			blur.Size = Lerp(24, 0, t)
-			screenDim.Transparency = Lerp(0.75, 0, t)
-			local shrinkY = Lerp(splashH, 0, t)
-			bg.Size = Vector2.new(splashW, shrinkY)
-			border.Size = Vector2.new(splashW, shrinkY)
-			glow.Size = Vector2.new(splashW + 4, shrinkY + 4)
-			for _, d in ipairs(splashDrawings) do
-				if d ~= bg and d ~= border and d ~= glow and d ~= screenDim then d.Visible = false end
+end))
+local function CleanGoalCelebrationEffects(obj)
+	if not Engine.Config.Optimizer.RemoveGoalEffects then return end
+	local name = obj.Name:lower()
+	if name:find("perfect") or name:find("green") or name:find("swish") or name:find("splash") or name:find("goal") or name:find("score") or name:find("firework") or name:find("celebrat") or name:find("confetti") or name:find("explosion") or name:find("neteffect") or name:find("streak") then
+		pcall(function()
+			if obj:IsA("ParticleEmitter") or obj:IsA("Beam") or obj:IsA("Trail") or obj:IsA("PointLight") then
+				obj.Enabled = false
+			elseif obj:IsA("BillboardGui") or obj:IsA("SurfaceGui") then
+				obj.Enabled = false
+			elseif obj:IsA("Sound") then
+				obj.Volume = 0
+				obj:Stop()
+			elseif obj:IsA("BasePart") then
+				obj.Transparency = 1
 			end
-		end, function()
-			pcall(function() blur:Destroy() end)
-			for _, d in ipairs(splashDrawings) do
-				pcall(function() d.Visible = false; d:Remove() end)
-			end
-			table.clear(splashDrawings)
-			onFinish()
 		end)
+	end
+end
+table.insert(Engine.Connections, Workspace.DescendantAdded:Connect(function(child)
+	if not Engine.Active then return end
+	if Engine.Config.Optimizer.RemoveGoalEffects then CleanGoalCelebrationEffects(child) end
+	if Engine.Config.Optimizer.RemoveParticles then
+		if child:IsA("ParticleEmitter") or child:IsA("Trail") or child:IsA("Beam") or child:IsA("Smoke") or child:IsA("Fire") or child:IsA("Sparkles") then
+			task.defer(function() pcall(function() child.Enabled = false end) end)
+		end
+	end
+	if Engine.Config.Optimizer.RemoveTextures then
+		if child:IsA("Decal") or child:IsA("Texture") then
+			task.defer(function() pcall(function() child.Transparency = 1 end) end)
+		elseif child:IsA("BasePart") and not (LocalPlayer.Character and child:IsDescendantOf(LocalPlayer.Character)) and not IsRealBasketball(child) then
+			task.defer(function()
+				pcall(function()
+					child.Material = Enum.Material.SmoothPlastic
+					child.CastShadow = false
+				end)
+			end)
+		end
+	end
+end))
+local function ApplyRemoveEffects(enabled)
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+			pcall(function() obj.Enabled = not enabled end)
+		end
+	end
+end
+local function ApplyRemovePostEffects(enabled)
+	for _, eff in ipairs(Lighting:GetChildren()) do
+		if eff.Name ~= "CoreSplashBlur" and (eff:IsA("BloomEffect") or eff:IsA("SunRaysEffect") or eff:IsA("DepthOfFieldEffect") or eff:IsA("ColorCorrectionEffect") or eff:IsA("BlurEffect")) then
+			pcall(function() eff.Enabled = not enabled end)
+		end
+	end
+end
+local function ApplyUltraFPSBoost(enabled)
+	pcall(function()
+		if enabled then
+			Lighting.GlobalShadows = false
+			Lighting.FogEnd = 9e9
+			Lighting.Brightness = 1
+			Workspace.Terrain.WaterWaveSize = 0
+			Workspace.Terrain.WaterWaveSpeed = 0
+		else
+			Lighting.GlobalShadows = Engine.OriginalLighting.GlobalShadows
+			Lighting.FogEnd = Engine.OriginalLighting.FogEnd
+			Lighting.Brightness = Engine.OriginalLighting.Brightness
+			Workspace.Terrain.WaterWaveSize = 0.15
+			Workspace.Terrain.WaterWaveSpeed = 10
+		end
 	end)
 end
-
--- // ==============================================================================
--- // CONSTRUCT V4.4 UI INTERFACE
--- // ==============================================================================
-UI:Init("CORE BASKETBALL", Vector2.new(680, 540))
-
-local GREEN = UI:CreateTab("Auto Green", "⚡")
-local MOVE = UI:CreateTab("Movement", "🏃")
-local LOCK = UI:CreateTab("Shift-Lock", "🎯")
-local CFG = UI:CreateTab("Profiles", "💾")
-local SET = UI:CreateTab("Settings", "⚙")
-
--- ==================== TAB 1: AUTO GREEN ====================
-GREEN:AddCard("Shot Calibration Matrix", 100)
-local autoGreenToggle = GREEN:AddToggle("Auto-Release Engine", Engine.Config.AutoGreen.Enabled, function(v)
+local ConfigFolder = "CoreBasketball_Configs"
+local AutoloadFile = ConfigFolder .. "/autoload.json"
+local function EnsureConfigFolder()
+	pcall(function()
+		if isfolder and not isfolder(ConfigFolder) then
+			makefolder(ConfigFolder)
+		end
+	end)
+end
+local function GetConfigList()
+	local list = {}
+	pcall(function()
+		EnsureConfigFolder()
+		if listfiles then
+			for _, path in ipairs(listfiles(ConfigFolder)) do
+				local name = path:match("([^/\\]+)%.json$")
+				if name and name ~= "autoload" then table.insert(list, name) end
+			end
+		end
+	end)
+	if #list == 0 then table.insert(list, "Default") end
+	return list
+end
+local function GenerateConfigData()
+	return {
+		AutoGreen = {
+			Enabled = Engine.Config.AutoGreen.Enabled,
+			DirectMeterFill = Engine.Config.AutoGreen.DirectMeterFill,
+			UseKnitRemote = Engine.Config.AutoGreen.UseKnitRemote,
+			AutoReleaseInput = Engine.Config.AutoGreen.AutoReleaseInput,
+			CycleShotQuality = Engine.Config.AutoGreen.CycleShotQuality,
+			TweenTime = Engine.Config.AutoGreen.TweenTime,
+			ShotPower = Engine.Config.AutoGreen.ShotPower,
+			ShotDelayMs = Engine.Config.AutoGreen.ShotDelayMs,
+		},
+		AutoGuard = {
+			Enabled = Engine.Config.AutoGuard.Enabled,
+			Key = Engine.Config.AutoGuard.Key and Engine.Config.AutoGuard.Key.Name or "G",
+			Mode = Engine.Config.AutoGuard.Mode,
+			GuardDistance = Engine.Config.AutoGuard.GuardDistance,
+			PredictionTime = Engine.Config.AutoGuard.PredictionTime,
+			MaxRange = Engine.Config.AutoGuard.MaxRange,
+			AutoFContest = Engine.Config.AutoGuard.AutoFContest,
+			AutoJumpBlock = Engine.Config.AutoGuard.AutoJumpBlock,
+			SmartHoopCutoff = Engine.Config.AutoGuard.SmartHoopCutoff,
+			DefensiveStanceLock = Engine.Config.AutoGuard.DefensiveStanceLock,
+			AntiAnkleBreak = Engine.Config.AutoGuard.AntiAnkleBreak,
+			BypassMode = Engine.Config.AutoGuard.BypassMode,
+			SpeedBoost = Engine.Config.AutoGuard.SpeedBoost,
+			LegitSpeed = Engine.Config.AutoGuard.LegitSpeed,
+		},
+		GuardHitbox = {
+			Enabled = Engine.Config.GuardHitbox.Enabled,
+			Size = Engine.Config.GuardHitbox.Size,
+			TargetPart = Engine.Config.GuardHitbox.TargetPart,
+			Transparency = Engine.Config.GuardHitbox.Transparency,
+		},
+		ReboundSteal = {
+			Enabled = Engine.Config.ReboundSteal.Enabled,
+			Key = Engine.Config.ReboundSteal.Key and Engine.Config.ReboundSteal.Key.Name or "T",
+			OffsetDistance = Engine.Config.ReboundSteal.OffsetDistance,
+		},
+		PostAimbot = {
+			Enabled = Engine.Config.PostAimbot.Enabled,
+			Key = Engine.Config.PostAimbot.Key and Engine.Config.PostAimbot.Key.Name or "P",
+			Mode = Engine.Config.PostAimbot.Mode,
+			ActivationDistance = Engine.Config.PostAimbot.ActivationDistance,
+		},
+		StealReach = {
+			Enabled = Engine.Config.StealReach.Enabled,
+			Key = Engine.Config.StealReach.Key and Engine.Config.StealReach.Key.Name or "R",
+			Multiplier = Engine.Config.StealReach.Multiplier,
+		},
+		BallMods = {
+			HitboxEnabled = Engine.Config.BallMods.HitboxEnabled,
+			BallScale = Engine.Config.BallMods.BallScale,
+			VisualScaling = Engine.Config.BallMods.VisualScaling,
+			HitboxTransparency = Engine.Config.BallMods.HitboxTransparency,
+		},
+		AutoDTC = {
+			Enabled = Engine.Config.AutoDTC.Enabled,
+			Mode = Engine.Config.AutoDTC.Mode,
+			SpeedMultiplier = Engine.Config.AutoDTC.SpeedMultiplier,
+			Interval = Engine.Config.AutoDTC.Interval,
+		},
+		Movement = {
+			Enabled = Engine.Config.Movement.Enabled,
+			ToggleKey = Engine.Config.Movement.ToggleKey and Engine.Config.Movement.ToggleKey.Name or "V",
+			SpeedMultiplier = Engine.Config.Movement.SpeedMultiplier,
+			Interval = Engine.Config.Movement.Interval,
+			BypassMethod = Engine.Config.Movement.BypassMethod,
+		},
+		ShiftLock = {
+			Enabled = Engine.Config.ShiftLock.Enabled,
+			OnlyOnBall = Engine.Config.ShiftLock.OnlyOnBall,
+			Mode = Engine.Config.ShiftLock.Mode,
+			Interval = Engine.Config.ShiftLock.Interval,
+			JitterAngle = Engine.Config.ShiftLock.JitterAngle,
+		},
+		Optimizer = {
+			RemoveGoalEffects = Engine.Config.Optimizer.RemoveGoalEffects,
+			RemoveParticles = Engine.Config.Optimizer.RemoveParticles,
+			RemovePostEffects = Engine.Config.Optimizer.RemovePostEffects,
+			UltraFPSBoost = Engine.Config.Optimizer.UltraFPSBoost,
+			RemoveTextures = Engine.Config.Optimizer.RemoveTextures,
+		},
+		ActiveThemeName = Engine.ActiveThemeName,
+		UI = {
+			MenuKey = Engine.Config.UI.MenuKey and Engine.Config.UI.MenuKey.Name or "RightShift",
+			GamepadMenuKey = Engine.Config.UI.GamepadMenuKey and Engine.Config.UI.GamepadMenuKey.Name or "DPadLeft",
+			KeybindHUD = Engine.Config.UI.KeybindHUD,
+		}
+	}
+end
+local function SaveConfigFile(name)
+	if not name or name:gsub("%s+", "") == "" then
+		Notify("Config", "Please enter a valid configuration profile name.", 2, "Error")
+		return false
+	end
+	local cleanName = name:gsub("[^%w_%-%s]", "")
+	EnsureConfigFolder()
+	local data = GenerateConfigData()
+	local success, encoded = pcall(function() return HttpService:JSONEncode(data) end)
+	if success and writefile then
+		writefile(ConfigFolder .. "/" .. cleanName .. ".json", encoded)
+		Notify("Config Saved", cleanName .. ".json saved successfully.", 2, "Success")
+		return true
+	else
+		Notify("Config Error", "Failed to write config file.", 2, "Error")
+		return false
+	end
+end
+local function ApplyConfigData(data)
+	if not data or type(data) ~= "table" then return false end
+	if data.AutoGreen then
+		if data.AutoGreen.Enabled ~= nil then
+			Engine.Config.AutoGreen.Enabled = data.AutoGreen.Enabled
+			if UI_Controls.AutoGreen_Toggle then UI_Controls.AutoGreen_Toggle:Set(data.AutoGreen.Enabled, true) end
+		end
+		if data.AutoGreen.DirectMeterFill ~= nil then
+			Engine.Config.AutoGreen.DirectMeterFill = data.AutoGreen.DirectMeterFill
+			if UI_Controls.AutoGreen_DirectToggle then UI_Controls.AutoGreen_DirectToggle:Set(data.AutoGreen.DirectMeterFill, true) end
+		end
+		if data.AutoGreen.UseKnitRemote ~= nil then
+			Engine.Config.AutoGreen.UseKnitRemote = data.AutoGreen.UseKnitRemote
+			if UI_Controls.AutoGreen_KnitToggle then UI_Controls.AutoGreen_KnitToggle:Set(data.AutoGreen.UseKnitRemote, true) end
+		end
+		if data.AutoGreen.CycleShotQuality ~= nil then
+			Engine.Config.AutoGreen.CycleShotQuality = data.AutoGreen.CycleShotQuality
+			if UI_Controls.AutoGreen_CycleToggle then UI_Controls.AutoGreen_CycleToggle:Set(data.AutoGreen.CycleShotQuality, true) end
+		end
+		if data.AutoGreen.ShotPower ~= nil then
+			Engine.Config.AutoGreen.ShotPower = data.AutoGreen.ShotPower
+			if UI_Controls.AutoGreen_PowerSlider then UI_Controls.AutoGreen_PowerSlider:Set(data.AutoGreen.ShotPower, true) end
+		end
+		if data.AutoGreen.ShotDelayMs ~= nil then
+			Engine.Config.AutoGreen.ShotDelayMs = data.AutoGreen.ShotDelayMs
+			if UI_Controls.AutoGreen_DelaySlider then UI_Controls.AutoGreen_DelaySlider:Set(data.AutoGreen.ShotDelayMs, true) end
+		end
+	end
+	if data.AutoGuard then
+		if data.AutoGuard.Enabled ~= nil then
+			Engine.Config.AutoGuard.Enabled = data.AutoGuard.Enabled
+			if UI_Controls.Guard_Toggle then UI_Controls.Guard_Toggle:Set(data.AutoGuard.Enabled, true) end
+		end
+		if data.AutoGuard.Mode ~= nil then
+			Engine.Config.AutoGuard.Mode = data.AutoGuard.Mode
+			if UI_Controls.Guard_ModeDropdown then UI_Controls.Guard_ModeDropdown:Set(data.AutoGuard.Mode, true) end
+		end
+		if data.AutoGuard.Key and Enum.KeyCode[data.AutoGuard.Key] then
+			local key = Enum.KeyCode[data.AutoGuard.Key]
+			Engine.Config.AutoGuard.Key = key
+			if UI_Controls.Guard_KeyPicker then UI_Controls.Guard_KeyPicker:Set(key, true) end
+		end
+		if data.AutoGuard.GuardDistance ~= nil then
+			Engine.Config.AutoGuard.GuardDistance = data.AutoGuard.GuardDistance
+			if UI_Controls.Guard_DistSlider then UI_Controls.Guard_DistSlider:Set(data.AutoGuard.GuardDistance, true) end
+		end
+		if data.AutoGuard.PredictionTime ~= nil then
+			Engine.Config.AutoGuard.PredictionTime = data.AutoGuard.PredictionTime
+			if UI_Controls.Guard_PredSlider then UI_Controls.Guard_PredSlider:Set(data.AutoGuard.PredictionTime, true) end
+		end
+		if data.AutoGuard.BypassMode ~= nil then
+			Engine.Config.AutoGuard.BypassMode = data.AutoGuard.BypassMode
+			if UI_Controls.Guard_BypassDropdown then UI_Controls.Guard_BypassDropdown:Set(data.AutoGuard.BypassMode, true) end
+		end
+		if data.AutoGuard.SpeedBoost ~= nil then
+			Engine.Config.AutoGuard.SpeedBoost = data.AutoGuard.SpeedBoost
+			if UI_Controls.Guard_BoostSlider then UI_Controls.Guard_BoostSlider:Set(data.AutoGuard.SpeedBoost, true) end
+		end
+		if data.AutoGuard.LegitSpeed ~= nil then
+			Engine.Config.AutoGuard.LegitSpeed = data.AutoGuard.LegitSpeed
+			if UI_Controls.Guard_LegitSpeedSlider then UI_Controls.Guard_LegitSpeedSlider:Set(data.AutoGuard.LegitSpeed, true) end
+		end
+		if data.AutoGuard.SmartHoopCutoff ~= nil then
+			Engine.Config.AutoGuard.SmartHoopCutoff = data.AutoGuard.SmartHoopCutoff
+			if UI_Controls.Guard_CutoffToggle then UI_Controls.Guard_CutoffToggle:Set(data.AutoGuard.SmartHoopCutoff, true) end
+		end
+		if data.AutoGuard.AutoJumpBlock ~= nil then
+			Engine.Config.AutoGuard.AutoJumpBlock = data.AutoGuard.AutoJumpBlock
+			if UI_Controls.Guard_JumpToggle then UI_Controls.Guard_JumpToggle:Set(data.AutoGuard.AutoJumpBlock, true) end
+		end
+		if data.AutoGuard.AntiAnkleBreak ~= nil then
+			Engine.Config.AutoGuard.AntiAnkleBreak = data.AutoGuard.AntiAnkleBreak
+			if UI_Controls.Guard_AnkleToggle then UI_Controls.Guard_AnkleToggle:Set(data.AutoGuard.AntiAnkleBreak, true) end
+		end
+	end
+	if data.GuardHitbox then
+		if data.GuardHitbox.Enabled ~= nil then
+			Engine.Config.GuardHitbox.Enabled = data.GuardHitbox.Enabled
+			if UI_Controls.GuardAura_Toggle then UI_Controls.GuardAura_Toggle:Set(data.GuardHitbox.Enabled, true) end
+			if not data.GuardHitbox.Enabled then ClearAllPhantomHitboxes() end
+		end
+		if data.GuardHitbox.Size ~= nil then
+			Engine.Config.GuardHitbox.Size = data.GuardHitbox.Size
+			if UI_Controls.GuardAura_SizeSlider then UI_Controls.GuardAura_SizeSlider:Set(data.GuardHitbox.Size, true) end
+		end
+		if data.GuardHitbox.Transparency ~= nil then
+			Engine.Config.GuardHitbox.Transparency = data.GuardHitbox.Transparency
+			if UI_Controls.GuardAura_TransSlider then UI_Controls.GuardAura_TransSlider:Set(data.GuardHitbox.Transparency, true) end
+		end
+	end
+	if data.ReboundSteal then
+		if data.ReboundSteal.Enabled ~= nil then
+			Engine.Config.ReboundSteal.Enabled = data.ReboundSteal.Enabled
+			if UI_Controls.Rebound_Toggle then UI_Controls.Rebound_Toggle:Set(data.ReboundSteal.Enabled, true) end
+		end
+		if data.ReboundSteal.Key and Enum.KeyCode[data.ReboundSteal.Key] then
+			local key = Enum.KeyCode[data.ReboundSteal.Key]
+			Engine.Config.ReboundSteal.Key = key
+			if UI_Controls.Rebound_KeyPicker then UI_Controls.Rebound_KeyPicker:Set(key, true) end
+		end
+		if data.ReboundSteal.OffsetDistance ~= nil then
+			Engine.Config.ReboundSteal.OffsetDistance = data.ReboundSteal.OffsetDistance
+			if UI_Controls.Rebound_OffsetSlider then UI_Controls.Rebound_OffsetSlider:Set(data.ReboundSteal.OffsetDistance, true) end
+		end
+	end
+	if data.PostAimbot then
+		if data.PostAimbot.Enabled ~= nil then
+			Engine.Config.PostAimbot.Enabled = data.PostAimbot.Enabled
+			if UI_Controls.Post_Toggle then UI_Controls.Post_Toggle:Set(data.PostAimbot.Enabled, true) end
+		end
+		if data.PostAimbot.Mode ~= nil then
+			Engine.Config.PostAimbot.Mode = data.PostAimbot.Mode
+			if UI_Controls.Post_ModeDropdown then UI_Controls.Post_ModeDropdown:Set(data.PostAimbot.Mode, true) end
+		end
+		if data.PostAimbot.Key and Enum.KeyCode[data.PostAimbot.Key] then
+			local key = Enum.KeyCode[data.PostAimbot.Key]
+			Engine.Config.PostAimbot.Key = key
+			if UI_Controls.Post_KeyPicker then UI_Controls.Post_KeyPicker:Set(key, true) end
+		end
+		if data.PostAimbot.ActivationDistance ~= nil then
+			Engine.Config.PostAimbot.ActivationDistance = data.PostAimbot.ActivationDistance
+			if UI_Controls.Post_DistSlider then UI_Controls.Post_DistSlider:Set(data.PostAimbot.ActivationDistance, true) end
+		end
+	end
+	if data.StealReach then
+		if data.StealReach.Enabled ~= nil then
+			Engine.Config.StealReach.Enabled = data.StealReach.Enabled
+			if UI_Controls.Reach_Toggle then UI_Controls.Reach_Toggle:Set(data.StealReach.Enabled, true) end
+			if data.StealReach.Enabled then ApplyArmReach(LocalPlayer.Character) else RestoreArms(LocalPlayer.Character) end
+		end
+		if data.StealReach.Key and Enum.KeyCode[data.StealReach.Key] then
+			local key = Enum.KeyCode[data.StealReach.Key]
+			Engine.Config.StealReach.Key = key
+			if UI_Controls.Reach_KeyPicker then UI_Controls.Reach_KeyPicker:Set(key, true) end
+		end
+		if data.StealReach.Multiplier ~= nil then
+			Engine.Config.StealReach.Multiplier = data.StealReach.Multiplier
+			if UI_Controls.Reach_MultSlider then UI_Controls.Reach_MultSlider:Set(data.StealReach.Multiplier, true) end
+		end
+	end
+	if data.BallMods then
+		if data.BallMods.HitboxEnabled ~= nil then
+			Engine.Config.BallMods.HitboxEnabled = data.BallMods.HitboxEnabled
+			if UI_Controls.Ball_HitboxToggle then UI_Controls.Ball_HitboxToggle:Set(data.BallMods.HitboxEnabled, true) end
+			if not data.BallMods.HitboxEnabled then RevertBallSizes() end
+		end
+		if data.BallMods.BallScale ~= nil then
+			Engine.Config.BallMods.BallScale = data.BallMods.BallScale
+			if UI_Controls.Ball_ScaleSlider then UI_Controls.Ball_ScaleSlider:Set(data.BallMods.BallScale, true) end
+		end
+		if data.BallMods.VisualScaling ~= nil then
+			Engine.Config.BallMods.VisualScaling = data.BallMods.VisualScaling
+			if UI_Controls.Ball_VisualToggle then UI_Controls.Ball_VisualToggle:Set(data.BallMods.VisualScaling, true) end
+		end
+		if data.BallMods.HitboxTransparency ~= nil then
+			Engine.Config.BallMods.HitboxTransparency = data.BallMods.HitboxTransparency
+			if UI_Controls.Ball_TransparencySlider then UI_Controls.Ball_TransparencySlider:Set(data.BallMods.HitboxTransparency, true) end
+		end
+	end
+	if data.AutoDTC then
+		if data.AutoDTC.Enabled ~= nil then
+			Engine.Config.AutoDTC.Enabled = data.AutoDTC.Enabled
+			if UI_Controls.DTC_Toggle then UI_Controls.DTC_Toggle:Set(data.AutoDTC.Enabled, true) end
+		end
+		if data.AutoDTC.Mode ~= nil then
+			Engine.Config.AutoDTC.Mode = data.AutoDTC.Mode
+			if UI_Controls.DTC_ModeDropdown then UI_Controls.DTC_ModeDropdown:Set(data.AutoDTC.Mode, true) end
+		end
+		if data.AutoDTC.SpeedMultiplier ~= nil then
+			Engine.Config.AutoDTC.SpeedMultiplier = data.AutoDTC.SpeedMultiplier
+			if UI_Controls.DTC_SpeedSlider then UI_Controls.DTC_SpeedSlider:Set(data.AutoDTC.SpeedMultiplier, true) end
+		end
+		if data.AutoDTC.Interval ~= nil then
+			Engine.Config.AutoDTC.Interval = data.AutoDTC.Interval
+			if UI_Controls.DTC_IntervalSlider then UI_Controls.DTC_IntervalSlider:Set(data.AutoDTC.Interval, true) end
+		end
+	end
+	if data.Movement then
+		if data.Movement.Enabled ~= nil then
+			Engine.Config.Movement.Enabled = data.Movement.Enabled
+			if UI_Controls.Move_Toggle then UI_Controls.Move_Toggle:Set(data.Movement.Enabled, true) end
+		end
+		if data.Movement.ToggleKey and Enum.KeyCode[data.Movement.ToggleKey] then
+			local key = Enum.KeyCode[data.Movement.ToggleKey]
+			Engine.Config.Movement.ToggleKey = key
+			if UI_Controls.Move_KeyPicker then UI_Controls.Move_KeyPicker:Set(key, true) end
+		end
+		if data.Movement.SpeedMultiplier ~= nil then
+			Engine.Config.Movement.SpeedMultiplier = data.Movement.SpeedMultiplier
+			if UI_Controls.Move_SpeedSlider then UI_Controls.Move_SpeedSlider:Set(data.Movement.SpeedMultiplier, true) end
+		end
+		if data.Movement.BypassMethod ~= nil then
+			Engine.Config.Movement.BypassMethod = data.Movement.BypassMethod
+			if UI_Controls.Move_MethodDropdown then UI_Controls.Move_MethodDropdown:Set(data.Movement.BypassMethod, true) end
+		end
+	end
+	if data.ShiftLock then
+		if data.ShiftLock.Enabled ~= nil then
+			Engine.Config.ShiftLock.Enabled = data.ShiftLock.Enabled
+			if UI_Controls.Lock_Toggle then UI_Controls.Lock_Toggle:Set(data.ShiftLock.Enabled, true) end
+		end
+		if data.ShiftLock.OnlyOnBall ~= nil then
+			Engine.Config.ShiftLock.OnlyOnBall = data.ShiftLock.OnlyOnBall
+			if UI_Controls.Lock_OnlyBallToggle then UI_Controls.Lock_OnlyBallToggle:Set(data.ShiftLock.OnlyOnBall, true) end
+		end
+		if data.ShiftLock.Mode ~= nil then
+			Engine.Config.ShiftLock.Mode = data.ShiftLock.Mode
+			if UI_Controls.Lock_ModeDropdown then UI_Controls.Lock_ModeDropdown:Set(data.ShiftLock.Mode, true) end
+		end
+		if data.ShiftLock.Interval ~= nil then
+			Engine.Config.ShiftLock.Interval = data.ShiftLock.Interval
+			if UI_Controls.Lock_SpeedSlider then UI_Controls.Lock_SpeedSlider:Set(data.ShiftLock.Interval, true) end
+		end
+		if data.ShiftLock.JitterAngle ~= nil then
+			Engine.Config.ShiftLock.JitterAngle = data.ShiftLock.JitterAngle
+			if UI_Controls.Lock_AngleSlider then UI_Controls.Lock_AngleSlider:Set(data.ShiftLock.JitterAngle, true) end
+		end
+	end
+	if data.Optimizer then
+		if data.Optimizer.RemoveGoalEffects ~= nil then
+			Engine.Config.Optimizer.RemoveGoalEffects = data.Optimizer.RemoveGoalEffects
+			if UI_Controls.Opt_GoalFXToggle then UI_Controls.Opt_GoalFXToggle:Set(data.Optimizer.RemoveGoalEffects, true) end
+		end
+		if data.Optimizer.RemoveParticles ~= nil then
+			Engine.Config.Optimizer.RemoveParticles = data.Optimizer.RemoveParticles
+			if UI_Controls.Opt_ParticlesToggle then UI_Controls.Opt_ParticlesToggle:Set(data.Optimizer.RemoveParticles, true) end
+			ApplyRemoveEffects(data.Optimizer.RemoveParticles)
+		end
+		if data.Optimizer.RemovePostEffects ~= nil then
+			Engine.Config.Optimizer.RemovePostEffects = data.Optimizer.RemovePostEffects
+			if UI_Controls.Opt_PostToggle then UI_Controls.Opt_PostToggle:Set(data.Optimizer.RemovePostEffects, true) end
+			ApplyRemovePostEffects(data.Optimizer.RemovePostEffects)
+		end
+		if data.Optimizer.UltraFPSBoost ~= nil then
+			Engine.Config.Optimizer.UltraFPSBoost = data.Optimizer.UltraFPSBoost
+			if UI_Controls.Opt_FPSBoostToggle then UI_Controls.Opt_FPSBoostToggle:Set(data.Optimizer.UltraFPSBoost, true) end
+			ApplyUltraFPSBoost(data.Optimizer.UltraFPSBoost)
+		end
+	end
+	if data.ActiveThemeName and Themes[data.ActiveThemeName] then
+		ApplyTheme(data.ActiveThemeName)
+		if UI_Controls.Theme_Dropdown then UI_Controls.Theme_Dropdown:Set(data.ActiveThemeName, true) end
+	end
+	if data.UI then
+		if data.UI.MenuKey and Enum.KeyCode[data.UI.MenuKey] then
+			Engine.Config.UI.MenuKey = Enum.KeyCode[data.UI.MenuKey]
+			if UI_Controls.UI_MenuKeyPicker then UI_Controls.UI_MenuKeyPicker:Set(Enum.KeyCode[data.UI.MenuKey], true) end
+		end
+		if data.UI.GamepadMenuKey and Enum.KeyCode[data.UI.GamepadMenuKey] then
+			Engine.Config.UI.GamepadMenuKey = Enum.KeyCode[data.UI.GamepadMenuKey]
+			if UI_Controls.UI_GamepadKeyPicker then UI_Controls.UI_GamepadKeyPicker:Set(Enum.KeyCode[data.UI.GamepadMenuKey], true) end
+		end
+		if data.UI.KeybindHUD ~= nil then
+			Engine.Config.UI.KeybindHUD = data.UI.KeybindHUD
+			if UI_Controls.UI_HudToggle then UI_Controls.UI_HudToggle:Set(data.UI.KeybindHUD, true) end
+		end
+	end
+	RefreshKeybindHUD()
+	return true
+end
+local function LoadConfigFile(name)
+	if not name or name == "None" then return false end
+	EnsureConfigFolder()
+	local filePath = ConfigFolder .. "/" .. name .. ".json"
+	if not (isfile and isfile(filePath)) then
+		Notify("Config Error", "File " .. name .. ".json does not exist.", 2, "Error")
+		return false
+	end
+	local content = readfile(filePath)
+	local success, data = pcall(function() return HttpService:JSONDecode(content) end)
+	if not (success and type(data) == "table") then
+		Notify("Config Error", "Corrupted config JSON.", 2, "Error")
+		return false
+	end
+	if ApplyConfigData(data) then
+		Notify("Config Loaded", "Loaded profile: " .. name, 2, "Success")
+		return true
+	end
+	return false
+end
+local function GetAutoloadConfig()
+	EnsureConfigFolder()
+	if isfile and isfile(AutoloadFile) then
+		local content = readfile(AutoloadFile)
+		local success, data = pcall(function() return HttpService:JSONDecode(content) end)
+		if success and type(data) == "table" and data.Profile then
+			return data.Profile, data.Config
+		end
+	end
+	return nil, nil
+end
+local function SetAutoloadConfig(name)
+	EnsureConfigFolder()
+	if not name or name == "" or name == "None" then
+		pcall(function()
+			if isfile and isfile(AutoloadFile) and delfile then
+				delfile(AutoloadFile)
+			end
+		end)
+		return false
+	end
+	local payload = {
+		Autoload = true,
+		Profile = name,
+		Config = GenerateConfigData()
+	}
+	local success, encoded = pcall(function() return HttpService:JSONEncode(payload) end)
+	if success and writefile then
+		writefile(AutoloadFile, encoded)
+		return true
+	end
+	return false
+end
+local function DeleteConfigFile(name)
+	if not name or name == "None" or name == "Default" then
+		Notify("Config", "Cannot delete default profile.", 2, "Warning")
+		return false
+	end
+	local filePath = ConfigFolder .. "/" .. name .. ".json"
+	if isfile and isfile(filePath) and delfile then
+		delfile(filePath)
+		local autoName = GetAutoloadConfig()
+		if autoName == name then
+			SetAutoloadConfig(nil)
+		end
+		Notify("Config Deleted", "Removed " .. name .. ".json", 2, "Warning")
+		return true
+	end
+	return false
+end
+local function UnloadEngine()
+	Engine.Active = false
+	Engine.Loaded = false
+	pcall(function()
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonA, false, game)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonX, false, game)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR2, false, game)
+	end)
+	if LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			pcall(function()
+				hum.AutoRotate = true
+				hum.PlatformStanding = false
+				hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+				hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			end)
+		end
+	end
+	RevertBallSizes()
+	RestoreArms(LocalPlayer.Character)
+	ClearAllPhantomHitboxes()
+	if PhantomContainer and PhantomContainer.Parent then
+		pcall(function() PhantomContainer:Destroy() end)
+	end
+	ApplyRemoveEffects(false)
+	ApplyRemovePostEffects(false)
+	ApplyUltraFPSBoost(false)
+	for _, conn in ipairs(Engine.Connections) do
+		pcall(function() conn:Disconnect() end)
+	end
+	table.clear(Engine.Connections)
+	if Hub then
+		pcall(function()
+			if not Hub.Destroyed then Hub:Destroy() end
+		end)
+	end
+	if KeybindHudGui and KeybindHudGui.Parent then pcall(function() KeybindHudGui:Destroy() end) end
+	local parent = GetSafeGuiParent()
+	if parent then
+		local lingeringNotifs = parent:FindFirstChild("CoreUINotifications")
+		if lingeringNotifs then pcall(function() lingeringNotifs:Destroy() end) end
+		local lingeringMain = parent:FindFirstChild("CoreBasketballLegends_MainUI")
+		if lingeringMain then pcall(function() lingeringMain:Destroy() end) end
+		local lingeringNotif = parent:FindFirstChild("CoreNotifContainer")
+		if lingeringNotif then pcall(function() lingeringNotif:Destroy() end) end
+		local lingeringHud = parent:FindFirstChild("CoreKeybindHUD")
+		if lingeringHud then pcall(function() lingeringHud:Destroy() end) end
+	end
+	shared._InternalCoreInstance = nil
+end
+Engine.Unload = UnloadEngine
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/souhradajeremy40-spec/core-ui/main/CoreUI.lua"))()
+Library:DestroyAll()
+Hub = Library:CreateWindow({
+	Title = "CORE BASKETBALL",
+	Subtitle = "V1 • Alpha (Lockdown Defense Overhaul)",
+	Size = UDim2.fromOffset(820, 540),
+	ToggleKey = Enum.KeyCode.None,
+	Theme = CoreThemeMap[Engine.ActiveThemeName] or "Neon Indigo",
+	BackgroundStyle = "Velvet Nebula",
+	BackgroundEffects = true,
+	LogoWatermark = true,
+	LoadingScreen = {
+		Title = "⭐  C O R E  V 1 ALPHA  ⭐",
+		Subtitle = "BASKETBALL LEGENDS • Ranked & Controller Fixed",
+		Duration = 1.05,
+		Stages = {
+			"[1/3] Hooking Knit Remote & Ranked Court Scanner...",
+			"[2/3] Calibrating Multi-Player Guard & Gamepad...",
+			"[3/3] Gateway Synchronized • Ready to Play!",
+		},
+	},
+})
+local function AddToggle(tab, parentCard, label, default, callback)
+	return tab:AddToggle(parentCard, label, default, callback)
+end
+local function AddKeybind(tab, parentCard, label, defaultKey, modeParam, callback)
+	local handle = tab:AddKeyPicker(parentCard, label, defaultKey, modeParam, function(key, active)
+		callback(key, active)
+		RefreshKeybindHUD()
+	end)
+	table.insert(KeybindRegistry, {
+		Name = label,
+		GetKey = function()
+			return handle:Get()
+		end,
+		GetActive = function()
+			return handle.Binding and handle.Binding.Active or false
+		end,
+	})
+	RefreshKeybindHUD()
+	return handle
+end
+local TAB_GREEN = Hub:CreateTab("Auto Green", "⚡")
+local TAB_BALL = Hub:CreateTab("Ball Mods", "🏀")
+local TAB_GUARD = Hub:CreateTab("Defense", "🛡️")
+local TAB_RAGE = Hub:CreateTab("Rage Steal", "🔥")
+local TAB_POST = Hub:CreateTab("Post Aimbot", "🎯")
+local TAB_REACH = Hub:CreateTab("Steal Reach", "🦾")
+local TAB_MOVE = Hub:CreateTab("Movement", "🏃")
+local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "🔒")
+local TAB_PERF = Hub:CreateTab("FPS Booster", "🚀")
+local TAB_CFG = Hub:CreateTab("Configs", "💾")
+local TAB_SET = Hub:CreateTab("Settings", "⚙")
+local greenCard = TAB_GREEN:AddCard("Auto-Green (Keyboard & Gamepad RT / X / A)")
+UI_Controls.AutoGreen_Toggle = AddToggle(TAB_GREEN, greenCard, "Auto Green Master Switch", Engine.Config.AutoGreen.Enabled, function(v)
 	Engine.Config.AutoGreen.Enabled = v
 end)
-autoGreenToggle.Sync = function()
-	autoGreenToggle:SetState(Engine.Config.AutoGreen.Enabled, false)
-end
-
-local shotSlider = GREEN:AddSlider("Timing Accuracy", 10, 100, Engine.Config.AutoGreen.ShotPercent, "%", function(v)
-	Engine.Config.AutoGreen.ShotPercent = v
+UI_Controls.AutoGreen_DirectToggle = AddToggle(TAB_GREEN, greenCard, "Instant GUI Meter Fill (Guaranteed Perfect)", Engine.Config.AutoGreen.DirectMeterFill, function(v)
+	Engine.Config.AutoGreen.DirectMeterFill = v
 end)
-shotSlider.Sync = function()
-	shotSlider:SetValue(Engine.Config.AutoGreen.ShotPercent)
-end
-
-GREEN:AddTip("hold down E dont let go", false)
-
--- ==================== TAB 2: MOVEMENT ====================
-MOVE:AddCard("Anti-Cheat Bypass Controls", 215)
-local speedToggle = MOVE:AddToggle("Undetected Speed Bypass", Engine.Config.Movement.Enabled, function(v)
-	Engine.Config.Movement.Enabled = v
+UI_Controls.AutoGreen_KnitToggle = AddToggle(TAB_GREEN, greenCard, "Knit Remote Shoot (Constant Greens)", Engine.Config.AutoGreen.UseKnitRemote, function(v)
+	Engine.Config.AutoGreen.UseKnitRemote = v
 end)
-speedToggle.Sync = function()
-	speedToggle:SetState(Engine.Config.Movement.Enabled, false)
-end
-
-local keyDropdown = MOVE:AddDropdown("Quick Toggle Key", {"V", "B", "C", "X", "Z", "Q", "F", "R", "T", "G", "CAPS", "TAB"}, Engine.Config.Movement.ToggleKey.Name, function(v)
-	pcall(function()
-		local map = { CAPS = Enum.KeyCode.CapsLock, TAB = Enum.KeyCode.Tab }
-		Engine.Config.Movement.ToggleKey = map[v] or Enum.KeyCode[v]
-		NotificationManager:Notify("Keybind Mapped", "Active key: [" .. v .. "]", 2, "Success")
-	end)
+UI_Controls.AutoGreen_CycleToggle = AddToggle(TAB_GREEN, greenCard, "Auto-Cycle Knit (Perfect 100% & Great 95%)", Engine.Config.AutoGreen.CycleShotQuality, function(v)
+	Engine.Config.AutoGreen.CycleShotQuality = v
 end)
-keyDropdown.Sync = function()
-	keyDropdown:SetValue(Engine.Config.Movement.ToggleKey.Name)
-end
-
-local speedSlider = MOVE:AddSliderFloat("Speed Velocity Multiplier", 1.1, 4.0, Engine.Config.Movement.SpeedMultiplier, 2, "x", function(v)
-	Engine.Config.Movement.SpeedMultiplier = v
+UI_Controls.AutoGreen_PowerSlider = TAB_GREEN:AddSlider(greenCard, "Base Shot Power (Knit Bar)", 0.50, 1.00, Engine.Config.AutoGreen.ShotPower, 2, "%", function(v)
+	Engine.Config.AutoGreen.ShotPower = v
 end)
-speedSlider.Sync = function()
-	speedSlider:SetValue(Engine.Config.Movement.SpeedMultiplier)
-end
-
-local intervalSlider = MOVE:AddSliderFloat("Speed Step Interval", 0.00, 0.20, Engine.Config.Movement.Interval, 2, "s", function(v)
-	Engine.Config.Movement.Interval = v
+UI_Controls.AutoGreen_DelaySlider = TAB_GREEN:AddSlider(greenCard, "Release Timing Delay (311ms @ 60FPS)", 50, 450, Engine.Config.AutoGreen.ShotDelayMs, 0, "ms", function(v)
+	Engine.Config.AutoGreen.ShotDelayMs = v
 end)
-intervalSlider.Sync = function()
-	intervalSlider:SetValue(Engine.Config.Movement.Interval)
-end
-
-local bypassDropdown = MOVE:AddDropdown("Vector Pipeline", {"CFrame", "Velocity"}, Engine.Config.Movement.BypassMethod, function(v)
-	Engine.Config.Movement.BypassMethod = v
+TAB_GREEN:AddTip(greenCard, "When 'Auto-Cycle' is on, shots alternate between 100% Perfect and 95% Great for a natural green distribution.", false)
+local ballCard = TAB_BALL:AddCard("Ranked & Casual Ball Hitbox Scaling")
+UI_Controls.Ball_HitboxToggle = AddToggle(TAB_BALL, ballCard, "Expand Ball Hitbox Size (No Collision / No Flings)", Engine.Config.BallMods.HitboxEnabled, function(v)
+	Engine.Config.BallMods.HitboxEnabled = v
+	if not v then RevertBallSizes() end
 end)
-bypassDropdown.Sync = function()
-	bypassDropdown:SetValue(Engine.Config.Movement.BypassMethod)
-end
-
-MOVE:AddTip("carefull when using speed dont do to much unless rage cheating", true)
-
--- ==================== TAB 3: AUTO SHIFT-LOCK ====================
-LOCK:AddCard("Auto Shift-Lock & Jitter-Dribble", 175)
-local lockToggle = LOCK:AddToggle("Enable Auto Shift-Lock", Engine.Config.ShiftLock.Enabled, function(v)
-	Engine.Config.ShiftLock.Enabled = v
+UI_Controls.Ball_ScaleSlider = TAB_BALL:AddSlider(ballCard, "Ball Hitbox Scale", 1.0, 12.0, Engine.Config.BallMods.BallScale, 1, "x", function(v)
+	Engine.Config.BallMods.BallScale = v
 end)
-lockToggle.Sync = function()
-	lockToggle:SetState(Engine.Config.ShiftLock.Enabled, false)
-end
-
-local modeDropdown = LOCK:AddDropdown("Lock Mode", {"Continuous", "Rapid Pulse", "Jitter Dribble"}, Engine.Config.ShiftLock.Mode, function(v)
-	Engine.Config.ShiftLock.Mode = v
+UI_Controls.Ball_VisualToggle = AddToggle(TAB_BALL, ballCard, "Visual Mesh Scaling", Engine.Config.BallMods.VisualScaling, function(v)
+	Engine.Config.BallMods.VisualScaling = v
 end)
-modeDropdown.Sync = function()
-	modeDropdown:SetValue(Engine.Config.ShiftLock.Mode)
-end
-
-local lockIntervalSlider = LOCK:AddSliderFloat("Pulse / Jitter Delay", 0.01, 0.25, Engine.Config.ShiftLock.Interval, 2, "s", function(v)
-	Engine.Config.ShiftLock.Interval = v
-end)
-lockIntervalSlider.Sync = function()
-	lockIntervalSlider:SetValue(Engine.Config.ShiftLock.Interval)
-end
-
-local jitterAngleSlider = LOCK:AddSlider("Jitter Deviation Angle", 5, 60, Engine.Config.ShiftLock.JitterAngle, "°", function(v)
-	Engine.Config.ShiftLock.JitterAngle = v
-end)
-jitterAngleSlider.Sync = function()
-	jitterAngleSlider:SetValue(Engine.Config.ShiftLock.JitterAngle)
-end
-
-LOCK:AddTip("rapid pulse & jitter evade defender ankle breaks", false)
-
--- ==================== TAB 4: PROFILES ====================
-CFG:AddCard("Config Profile System", 215)
-local cfgDropdown
-cfgDropdown = CFG:AddDropdown("Selected Profile", GetConfigList(), Engine.ActiveConfigName, function(v)
-	Engine.ActiveConfigName = v
-end)
-
-CFG:AddButton("Load Profile", function()
-	LoadConfigProfile(Engine.ActiveConfigName)
-end)
-
-CFG:AddButton("Save Profile", function()
-	SaveConfigProfile(Engine.ActiveConfigName)
-	cfgDropdown:RebuildOptions(GetConfigList())
-end)
-
-CFG:AddButton("Delete Profile", function()
-	if DeleteConfigProfile(Engine.ActiveConfigName) then
-		cfgDropdown:RebuildOptions(GetConfigList())
-		cfgDropdown:Select("Default")
+UI_Controls.Ball_TransparencySlider = TAB_BALL:AddSlider(ballCard, "Hitbox Transparency", 0.0, 1.0, Engine.Config.BallMods.HitboxTransparency, 2, "", function(v)
+	Engine.Config.BallMods.HitboxTransparency = v
+	if Engine.Config.BallMods.HitboxEnabled then
+		for _, ball in ipairs(Engine.BallCache) do
+			if ball and ball.Parent then ball.Transparency = v end
+		end
 	end
 end)
-
-CFG:AddButton("Create 'Legit' Preset (92% Shot | 1.4x Speed)", function()
-	Engine.Config.AutoGreen.ShotPercent = 92
-	Engine.Config.Movement.SpeedMultiplier = 1.4
-	Engine.Config.Movement.Interval = 0.04
-	SaveConfigProfile("Legit")
-	cfgDropdown:RebuildOptions(GetConfigList())
-	SyncUIElements()
+TAB_BALL:AddTip(ballCard, "Anti-Collision locked: Automatically scales instantly the moment you shoot or drop the ball.", false)
+local guardCard = TAB_GUARD:AddCard("Lockdown Defense Matrix")
+UI_Controls.Guard_Toggle = AddToggle(TAB_GUARD, guardCard, "Enable Auto Guard Master Switch", Engine.Config.AutoGuard.Enabled, function(v)
+	Engine.Config.AutoGuard.Enabled = v
+	if not v then
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+	end
 end)
-
--- ==================== TAB 5: SETTINGS ====================
-SET:AddCard("Theme Customization", 100)
-local themeList = {
-	"Neon Indigo (Default)",
-	"Cyber Cyan",
-	"Crimson Red",
-	"Toxic Emerald",
-	"Royal Purple",
-	"Sunset Amber",
-	"Monochrome Stealth"
-}
-
-local themeDropdown = SET:AddDropdown("Theme Palette", themeList, Engine.ActiveThemeName, function(v)
-	UI:ApplyTheme(v)
+UI_Controls.Guard_KeyPicker = AddKeybind(TAB_GUARD, guardCard, "Defense Activation Key", Engine.Config.AutoGuard.Key, function() return Engine.Config.AutoGuard.Mode end, function(key, active)
+	Engine.Config.AutoGuard.Key = key
+	Engine.Config.AutoGuard.Active = active
+	if not active then
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
+	end
 end)
-themeDropdown.Sync = function()
-	themeDropdown:SetValue(Engine.ActiveThemeName)
-end
-
-SET:AddCard("System Administration", 120)
-SET:AddToggle("UI Visible (Press " .. tostring(Engine.Config.UI.MenuKey.Name) .. ")", UI.Visible, function(v)
-	UI:SetVisible(v)
+UI_Controls.Guard_ModeDropdown = TAB_GUARD:AddDropdown(guardCard, "Key Activation Mode", {"Toggle", "Hold"}, Engine.Config.AutoGuard.Mode, function(mode)
+	Engine.Config.AutoGuard.Mode = mode
 end)
-
-SET:AddButton("Unload & Terminate Script", function()
-	NotificationManager:Notify("CORE TERMINATION", "Cleaning up all threads and drawings...", 1.5, "Warning")
-	task.delay(0.5, function()
-		Engine:Destroy()
+UI_Controls.Guard_BypassDropdown = TAB_GUARD:AddDropdown(guardCard, "Defensive Tracking Engine", {"Legit", "Lockdown", "Magnetic"}, Engine.Config.AutoGuard.BypassMode, function(mode)
+	Engine.Config.AutoGuard.BypassMode = mode
+end)
+UI_Controls.Guard_LegitSpeedSlider = TAB_GUARD:AddSlider(guardCard, "Legit Movement Speed", 12.0, 32.0, Engine.Config.AutoGuard.LegitSpeed, 1, " studs/s", function(v)
+	Engine.Config.AutoGuard.LegitSpeed = v
+end)
+UI_Controls.Guard_BoostSlider = TAB_GUARD:AddSlider(guardCard, "Lockdown Drive Acceleration", 1.0, 2.5, Engine.Config.AutoGuard.SpeedBoost, 2, "x", function(v)
+	Engine.Config.AutoGuard.SpeedBoost = v
+end)
+UI_Controls.Guard_DistSlider = TAB_GUARD:AddSlider(guardCard, "Defensive Standoff Distance", 1.5, 6.0, Engine.Config.AutoGuard.GuardDistance, 1, " studs", function(v)
+	Engine.Config.AutoGuard.GuardDistance = v
+end)
+UI_Controls.Guard_PredSlider = TAB_GUARD:AddSlider(guardCard, "Lane Velocity Prediction", 0.05, 0.35, Engine.Config.AutoGuard.PredictionTime, 2, "s", function(v)
+	Engine.Config.AutoGuard.PredictionTime = v
+end)
+UI_Controls.Guard_CutoffToggle = AddToggle(TAB_GUARD, guardCard, "Smart Rim Cutoff Protection", Engine.Config.AutoGuard.SmartHoopCutoff, function(v)
+	Engine.Config.AutoGuard.SmartHoopCutoff = v
+end)
+UI_Controls.Guard_JumpToggle = AddToggle(TAB_GUARD, guardCard, "Auto Jump-Block on Shot/Dunk", Engine.Config.AutoGuard.AutoJumpBlock, function(v)
+	Engine.Config.AutoGuard.AutoJumpBlock = v
+end)
+UI_Controls.Guard_AnkleToggle = AddToggle(TAB_GUARD, guardCard, "Anti-Ankle Breaker Protection", Engine.Config.AutoGuard.AntiAnkleBreak, function(v)
+	Engine.Config.AutoGuard.AntiAnkleBreak = v
+end)
+TAB_GUARD:AddTip(guardCard, "In 'Legit' mode, the slider adjusts tracking velocity while keeping orientation locked to the ball-handler.", false)
+local guardAuraCard = TAB_GUARD:AddCard("Defensive Contest Aura")
+UI_Controls.GuardAura_Toggle = AddToggle(TAB_GUARD, guardAuraCard, "Enable Phantom Guard Hitbox", Engine.Config.GuardHitbox.Enabled, function(v)
+	Engine.Config.GuardHitbox.Enabled = v
+	if not v then ClearAllPhantomHitboxes() end
+end)
+UI_Controls.GuardAura_SizeSlider = TAB_GUARD:AddSlider(guardAuraCard, "Defense Aura Diameter", 2, 30, Engine.Config.GuardHitbox.Size, 0, " studs", function(v)
+	Engine.Config.GuardHitbox.Size = v
+end)
+UI_Controls.GuardAura_TransSlider = TAB_GUARD:AddSlider(guardAuraCard, "Aura Field Transparency", 0.0, 1.0, Engine.Config.GuardHitbox.Transparency, 2, "", function(v)
+	Engine.Config.GuardHitbox.Transparency = v
+end)
+local rageCard = TAB_RAGE:AddCard("Rage Ball Rebound & Steal Snap")
+UI_Controls.Rebound_Toggle = AddToggle(TAB_RAGE, rageCard, "Enable [RAGE] Ball Teleport", Engine.Config.ReboundSteal.Enabled, function(v)
+	Engine.Config.ReboundSteal.Enabled = v
+end)
+UI_Controls.Rebound_KeyPicker = AddKeybind(TAB_RAGE, rageCard, "Teleport Toggle Key", Engine.Config.ReboundSteal.Key, "Toggle", function(key, active)
+	Engine.Config.ReboundSteal.Key = key
+	Engine.Config.ReboundSteal.Enabled = active
+	if UI_Controls.Rebound_Toggle then UI_Controls.Rebound_Toggle:Set(active, true) end
+end)
+UI_Controls.Rebound_OffsetSlider = TAB_RAGE:AddSlider(rageCard, "Teleport LookVector Offset", 0.0, 6.0, Engine.Config.ReboundSteal.OffsetDistance, 1, " studs", function(v)
+	Engine.Config.ReboundSteal.OffsetDistance = v
+end)
+local postCard = TAB_POST:AddCard("Hand-Aware Post Up Matrix")
+UI_Controls.Post_Toggle = AddToggle(TAB_POST, postCard, "Enable Post Aimbot", Engine.Config.PostAimbot.Enabled, function(v)
+	Engine.Config.PostAimbot.Enabled = v
+end)
+UI_Controls.Post_ModeDropdown = TAB_POST:AddDropdown(postCard, "Post Activation Mode", {"Hold", "Toggle"}, Engine.Config.PostAimbot.Mode, function(mode)
+	Engine.Config.PostAimbot.Mode = mode
+end)
+UI_Controls.Post_KeyPicker = AddKeybind(TAB_POST, postCard, "Post Aimbot Key", Engine.Config.PostAimbot.Key, function() return Engine.Config.PostAimbot.Mode end, function(key, active)
+	Engine.Config.PostAimbot.Key = key
+	Engine.Config.PostAimbot.Active = active
+end)
+UI_Controls.Post_DistSlider = TAB_POST:AddSlider(postCard, "Post Activation Distance", 5, 25, Engine.Config.PostAimbot.ActivationDistance, 0, " studs", function(v)
+	Engine.Config.PostAimbot.ActivationDistance = v
+end)
+local reachCard = TAB_REACH:AddCard("Active Touch Stream Steal Reach")
+UI_Controls.Reach_Toggle = AddToggle(TAB_REACH, reachCard, "Enable High-Efficiency Steal Reach", Engine.Config.StealReach.Enabled, function(v)
+	Engine.Config.StealReach.Enabled = v
+	if v then ApplyArmReach(LocalPlayer.Character) else RestoreArms(LocalPlayer.Character) end
+end)
+UI_Controls.Reach_KeyPicker = AddKeybind(TAB_REACH, reachCard, "Steal Reach Keybind", Engine.Config.StealReach.Key, "Toggle", function(key, active)
+	Engine.Config.StealReach.Key = key
+	Engine.Config.StealReach.Enabled = active
+	if UI_Controls.Reach_Toggle then UI_Controls.Reach_Toggle:Set(active, true) end
+	if active then ApplyArmReach(LocalPlayer.Character) else RestoreArms(LocalPlayer.Character) end
+end)
+UI_Controls.Reach_MultSlider = TAB_REACH:AddSlider(reachCard, "Steal Reach Radius Multiplier", 1.0, 10.0, Engine.Config.StealReach.Multiplier, 1, "x", function(v)
+	Engine.Config.StealReach.Multiplier = v
+	if Engine.Config.StealReach.Enabled then ApplyArmReach(LocalPlayer.Character) end
+end)
+TAB_REACH:AddTip(reachCard, "Proximity Touch Injection streams limb contacts directly to the ball.", false)
+local moveCard = TAB_MOVE:AddCard("Anti-Cheat Bypass Controls")
+UI_Controls.Move_Toggle = AddToggle(TAB_MOVE, moveCard, "Speed Bypass", Engine.Config.Movement.Enabled, function(v)
+	Engine.Config.Movement.Enabled = v
+end)
+UI_Controls.Move_KeyPicker = AddKeybind(TAB_MOVE, moveCard, "Speed Toggle Key", Engine.Config.Movement.ToggleKey, "Toggle", function(key, active)
+	Engine.Config.Movement.ToggleKey = key
+	Engine.Config.Movement.Enabled = active
+	if UI_Controls.Move_Toggle then UI_Controls.Move_Toggle:Set(active, true) end
+end)
+UI_Controls.Move_SpeedSlider = TAB_MOVE:AddSlider(moveCard, "Speed Multiplier", 1.1, 3.5, Engine.Config.Movement.SpeedMultiplier, 2, "x", function(v)
+	Engine.Config.Movement.SpeedMultiplier = v
+end)
+UI_Controls.Move_MethodDropdown = TAB_MOVE:AddDropdown(moveCard, "Bypass Method", {"CFrame", "Velocity"}, Engine.Config.Movement.BypassMethod, function(v)
+	Engine.Config.Movement.BypassMethod = v
+end)
+local lockCard = TAB_LOCK:AddCard("Offense Shift-Lock Matrix")
+UI_Controls.Lock_Toggle = AddToggle(TAB_LOCK, lockCard, "Enable Shift-Lock Assist", Engine.Config.ShiftLock.Enabled, function(v)
+	Engine.Config.ShiftLock.Enabled = v
+end)
+UI_Controls.Lock_OnlyBallToggle = AddToggle(TAB_LOCK, lockCard, "Only Active On Offense (With Ball)", Engine.Config.ShiftLock.OnlyOnBall, function(v)
+	Engine.Config.ShiftLock.OnlyOnBall = v
+end)
+UI_Controls.Lock_ModeDropdown = TAB_LOCK:AddDropdown(lockCard, "Shift-Lock Mode", {"Continuous", "Rapid Pulse", "Jitter Dribble"}, Engine.Config.ShiftLock.Mode, function(v)
+	Engine.Config.ShiftLock.Mode = v
+end)
+UI_Controls.Lock_SpeedSlider = TAB_LOCK:AddSlider(lockCard, "Jitter / Pulse Interval (Speed)", 0.01, 0.25, Engine.Config.ShiftLock.Interval, 2, "s", function(v)
+	Engine.Config.ShiftLock.Interval = v
+end)
+UI_Controls.Lock_AngleSlider = TAB_LOCK:AddSlider(lockCard, "Jitter Angle / Direction", 5, 90, Engine.Config.ShiftLock.JitterAngle, 0, "°", function(v)
+	Engine.Config.ShiftLock.JitterAngle = v
+end)
+local dtcCard = TAB_LOCK:AddCard("Auto DTC (Direct-To-Chest) & Dribble Tech")
+UI_Controls.DTC_Toggle = AddToggle(TAB_LOCK, dtcCard, "Enable Auto DTC Engine", Engine.Config.AutoDTC.Enabled, function(v)
+	Engine.Config.AutoDTC.Enabled = v
+end)
+UI_Controls.DTC_ModeDropdown = TAB_LOCK:AddDropdown(dtcCard, "DTC Drive Execution Tech", {"Direct-To-Chest", "Dribble Cancel", "Glide Step"}, Engine.Config.AutoDTC.Mode, function(v)
+	Engine.Config.AutoDTC.Mode = v
+end)
+UI_Controls.DTC_SpeedSlider = TAB_LOCK:AddSlider(dtcCard, "DTC Crossover Burst Multiplier", 1.0, 2.5, Engine.Config.AutoDTC.SpeedMultiplier, 2, "x", function(v)
+	Engine.Config.AutoDTC.SpeedMultiplier = v
+end)
+UI_Controls.DTC_IntervalSlider = TAB_LOCK:AddSlider(dtcCard, "DTC Tick Rate Interval", 0.01, 0.25, Engine.Config.AutoDTC.Interval, 2, "s", function(v)
+	Engine.Config.AutoDTC.Interval = v
+end)
+local fxCard = TAB_PERF:AddCard("Game Effects & Lag Stripper")
+UI_Controls.Opt_GoalFXToggle = AddToggle(TAB_PERF, fxCard, "Strip Goal FX & Celebrations", Engine.Config.Optimizer.RemoveGoalEffects, function(v)
+	Engine.Config.Optimizer.RemoveGoalEffects = v
+end)
+UI_Controls.Opt_ParticlesToggle = AddToggle(TAB_PERF, fxCard, "Disable Particles & Trails", Engine.Config.Optimizer.RemoveParticles, function(v)
+	Engine.Config.Optimizer.RemoveParticles = v
+	ApplyRemoveEffects(v)
+end)
+UI_Controls.Opt_PostToggle = AddToggle(TAB_PERF, fxCard, "Disable Post-Effects", Engine.Config.Optimizer.RemovePostEffects, function(v)
+	Engine.Config.Optimizer.RemovePostEffects = v
+	ApplyRemovePostEffects(v)
+end)
+UI_Controls.Opt_FPSBoostToggle = AddToggle(TAB_PERF, fxCard, "Ultra FPS Boost", Engine.Config.Optimizer.UltraFPSBoost, function(v)
+	Engine.Config.Optimizer.UltraFPSBoost = v
+	ApplyUltraFPSBoost(v)
+end)
+local cfgCard = TAB_CFG:AddCard("Universal Config Manager (autoload.json)")
+local currentEnteredConfigName = ""
+local selectedConfig = "Default"
+local profileNameInput
+profileNameInput = TAB_CFG:AddInput(cfgCard, "Profile Name", "Type config name...", function(txt)
+	currentEnteredConfigName = txt
+end)
+local configListDropdown
+configListDropdown = TAB_CFG:AddDropdown(cfgCard, "Select Saved Profile", GetConfigList(), "Default", function(chosen)
+	selectedConfig = chosen
+end)
+TAB_CFG:AddButton(cfgCard, "Save Config Profile", function()
+	local enteredName = currentEnteredConfigName
+	if profileNameInput then
+		local boxText = profileNameInput:Get()
+		if type(boxText) == "string" and boxText ~= "" then
+			enteredName = boxText
+		end
+	end
+	local nameToSave = (enteredName ~= "" and enteredName) or selectedConfig
+	if SaveConfigFile(nameToSave) then
+		configListDropdown:Refresh(GetConfigList())
+		configListDropdown:Set(nameToSave, true)
+		selectedConfig = nameToSave
+	end
+end)
+TAB_CFG:AddButton(cfgCard, "Load Selected Profile", function()
+	LoadConfigFile(selectedConfig)
+end)
+TAB_CFG:AddButton(cfgCard, "Save & Set as Autoload (autoload.json)", function()
+	if SetAutoloadConfig(selectedConfig) then
+		Notify("Autoload Configured", "autoload.json created for: " .. selectedConfig, 2, "Success")
+	end
+end)
+TAB_CFG:AddButton(cfgCard, "Clear Autoload Profile", function()
+	SetAutoloadConfig(nil)
+	Notify("Autoload Cleared", "autoload.json removed.", 2, "Warning")
+end)
+TAB_CFG:AddButton(cfgCard, "Refresh Profiles", function()
+	configListDropdown:Refresh(GetConfigList())
+	Notify("Configs", "Refreshed configuration files.", 2, "Success")
+end)
+TAB_CFG:AddButton(cfgCard, "Delete Selected Config", function()
+	if DeleteConfigFile(selectedConfig) then
+		local list = GetConfigList()
+		configListDropdown:Refresh(list)
+		selectedConfig = list[1] or "Default"
+		configListDropdown:Set(selectedConfig, true)
+	end
+end, true)
+local setCard = TAB_SET:AddCard("Theme & Appearance")
+UI_Controls.Theme_Dropdown = TAB_SET:AddDropdown(setCard, "Active Color Palette", {
+	"Neon Indigo (Default)", "Cyber Cyan", "Crimson Red", "Toxic Emerald", "Royal Purple", "Sunset Amber", "Monochrome Stealth"
+}, Engine.ActiveThemeName, function(themeName)
+	ApplyTheme(themeName)
+	Notify("Theme Applied", themeName, 2, "Success")
+end)
+UI_Controls.UI_HudToggle = AddToggle(TAB_SET, setCard, "Show Floating Keybind HUD", Engine.Config.UI.KeybindHUD, function(v)
+	Engine.Config.UI.KeybindHUD = v
+	RefreshKeybindHUD(true)
+end)
+local bindsCard = TAB_SET:AddCard("Menu Keybind Settings (Keyboard & Controller)")
+UI_Controls.UI_MenuKeyPicker = AddKeybind(TAB_SET, bindsCard, "Keyboard Menu Toggle Key", Engine.Config.UI.MenuKey, "Toggle", function(key)
+	Engine.Config.UI.MenuKey = key
+end)
+UI_Controls.UI_GamepadKeyPicker = AddKeybind(TAB_SET, bindsCard, "Controller Menu Toggle Key", Engine.Config.UI.GamepadMenuKey, "Toggle", function(key)
+	Engine.Config.UI.GamepadMenuKey = key
+end)
+TAB_SET:AddTip(bindsCard, "Universal Gamepad & Keyboard Support: RightShift / Insert on KBM, or DPad-Left / ButtonB on Controller.", false)
+local adminCard = TAB_SET:AddCard("System Administration")
+TAB_SET:AddButton(adminCard, "Unload & Terminate Script", function()
+	Notify("TERMINATING", "Restoring game state and cleaning hooks...", 1.2, "Warning")
+	task.delay(0.2, function()
+		UnloadEngine()
 	end)
 end, true)
-
--- Initialize Systems
-RegisterInput()
-LoadConfigProfile("Default")
-
-ShowSplashScreen(function()
-	Engine.Loaded = true
-	UI:SetVisible(true)
-	NotificationManager:Notify("CORE BASKETBALL", "V4.4 Capsule & ShiftLock Loaded", 3, "Success")
-	print("[Core Basketball Legends #1] V4.4 Loaded Successfully.")
+table.insert(Engine.Connections, UserInputService.InputBegan:Connect(function(input, gp)
+	if UserInputService:GetFocusedTextBox() ~= nil then return end
+	if Hub and Hub.ListeningBinding then return end
+	local isKbmMenu = (input.KeyCode == Engine.Config.UI.MenuKey) or (input.KeyCode == Enum.KeyCode.Insert) or (input.KeyCode == Enum.KeyCode.RightShift)
+	local isGamepadMenu = (Engine.Config.UI.GamepadMenuKey and input.KeyCode == Engine.Config.UI.GamepadMenuKey)
+	if isKbmMenu or isGamepadMenu then
+		if Hub then Hub:Toggle() end
+	end
+end))
+task.spawn(function()
+	while Engine.Active do
+		task.wait(0.2)
+		pcall(RefreshKeybindHUD)
+	end
 end)
+TAB_GREEN:Select()
+task.spawn(function()
+	if Hub and Hub.LoadingOverlay then
+		while Hub.LoadingOverlay and Hub.LoadingOverlay.Parent do
+			task.wait(0.05)
+		end
+	end
+	Engine.Loaded = true
+	RefreshKeybindHUD(true)
+	local autoProfile, autoConfig = GetAutoloadConfig()
+	if autoProfile then
+		task.defer(function()
+			local applied = false
+			if autoConfig then
+				applied = ApplyConfigData(autoConfig)
+			else
+				applied = LoadConfigFile(autoProfile)
+			end
+			if applied then
+				selectedConfig = autoProfile
+				if configListDropdown then configListDropdown:Set(autoProfile, true) end
+				Notify("AUTOLOAD (JSON)", "Loaded profile: " .. autoProfile, 3, "Success")
+			end
+		end)
+	end
+	Notify("CORE BASKETBALL", "V1 ALPHA Loaded! (Press RightShift or D-Pad Left)", 3.5, "Success")
+end)
+
+-- powered by scriptnow.net
