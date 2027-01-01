@@ -203,6 +203,13 @@ Key = Enum.KeyCode.Q,
 Mode = "Toggle",
 Active = false,
 },
+Bots = {
+GauntletEnabled = false,
+AutoShoot = true,
+OnlyThrees = false,
+ShotDistance = 24.0,
+PickupDelay = 0.15,
+},
 StealReach = {
 Enabled = false,
 Key = Enum.KeyCode.R,
@@ -1077,6 +1084,175 @@ PostState.ServerHand = nil
 PostState.NextPulse = 0
 PostState.PulseUntil = 0
 end))
+local BotState = {
+NextAttempt = 0,
+PendingShotAt = 0,
+LastCourt = nil,
+}
+local GauntletGeom = { Court = nil, Goal = nil, Floor = nil, ThreeDist = 21.5 }
+local function FindGauntletBot()
+for _, m in ipairs(Workspace:GetChildren()) do
+if m:IsA("Model") and string.match(m.Name, "^CPU_%d+$") then
+local hum = m:FindFirstChildOfClass("Humanoid")
+local root = m:FindFirstChild("HumanoidRootPart")
+if hum and root and hum.Health > 0 then
+return m, root
+end
+end
+end
+return nil
+end
+local function GetGauntletGeometry()
+local gameFolder = Workspace:FindFirstChild("Game")
+local courts = gameFolder and gameFolder:FindFirstChild("Courts")
+local court = courts and courts:FindFirstChild("GauntletCourt")
+if not court then return nil end
+if GauntletGeom.Court ~= court or not GauntletGeom.Goal or not GauntletGeom.Goal.Parent or not GauntletGeom.Floor or not GauntletGeom.Floor.Parent then
+local goalPart = nil
+local basket = court:FindFirstChild("Basket")
+if basket then
+for _, d in ipairs(basket:GetDescendants()) do
+if d:IsA("BasePart") and d.Name == "Goal" then goalPart = d break end
+end
+end
+local floorPart = nil
+local floor = court:FindFirstChild("Floor")
+if floor then
+local bestArea = 0
+for _, d in ipairs(floor:GetDescendants()) do
+if d:IsA("BasePart") then
+local area = d.Size.X * d.Size.Z
+if area > bestArea then
+bestArea = area
+floorPart = d
+end
+end
+end
+end
+if not (goalPart and floorPart) then return nil end
+local maxTwoRadius = 0
+local twoPt = court:FindFirstChild("2PT")
+if twoPt then
+for _, d in ipairs(twoPt:GetDescendants()) do
+if d:IsA("BasePart") then
+local dx = d.Position.X - goalPart.Position.X
+local dz = d.Position.Z - goalPart.Position.Z
+local r = math.sqrt(dx * dx + dz * dz)
+if r > maxTwoRadius then maxTwoRadius = r end
+end
+end
+end
+GauntletGeom.Court = court
+GauntletGeom.Goal = goalPart
+GauntletGeom.Floor = floorPart
+GauntletGeom.ThreeDist = maxTwoRadius > 5 and (maxTwoRadius + 3.0) or 21.5
+end
+return GauntletGeom.Goal, GauntletGeom.Floor, GauntletGeom.ThreeDist
+end
+local function ChooseGauntletShotSpot(goalPos, floorPart, botRoot, desiredDist, minRadius)
+local minX = floorPart.Position.X - floorPart.Size.X * 0.5 + 6
+local maxX = floorPart.Position.X + floorPart.Size.X * 0.5 - 6
+local minZ = floorPart.Position.Z - floorPart.Size.Z * 0.5 + 6
+local maxZ = floorPart.Position.Z + floorPart.Size.Z * 0.5 - 6
+local rootY = floorPart.Position.Y + floorPart.Size.Y * 0.5 + 2.5
+local bestSpot, bestScore = nil, -math.huge
+local botPos = botRoot and botRoot.Position or Vector3.zero
+local radii = {desiredDist, desiredDist + 3, desiredDist - 3}
+if minRadius and minRadius > 0 then radii = {desiredDist} end
+for _, radius in ipairs(radii) do
+if radius >= 10 and radius >= (minRadius or 0) then
+for angleDeg = 0, 345, 15 do
+local a = math.rad(angleDeg)
+local x = goalPos.X + math.cos(a) * radius
+local z = goalPos.Z + math.sin(a) * radius
+if x >= minX and x <= maxX and z >= minZ and z <= maxZ then
+local spot = Vector3.new(x, rootY, z)
+local botDist = (spot - botPos).Magnitude
+local score = botDist - math.abs(radius - desiredDist) * 0.35
+if score > bestScore then
+bestScore = score
+bestSpot = spot
+end
+end
+end
+end
+end
+return bestSpot
+end
+local function PickBotShotPower()
+local ag = Engine.Config.AutoGreen
+if ag.CycleShotQuality then
+local power = AutoGreenState.ShotQualityCycleToggle and 0.95 or 1.0
+AutoGreenState.ShotQualityCycleToggle = not AutoGreenState.ShotQualityCycleToggle
+return power
+end
+return ag.ShotPower or 1.0
+end
+local function StartGauntletShot()
+if AutoGreenState.ShotActive or AutoGreenState.SuppressActive then return false end
+local power = PickBotShotPower()
+AutoGreenState.PendingPower = power
+AutoGreenState.GameFired = false
+AutoGreenState.ShotActive = true
+AutoGreenState.TargetReleaseTime = os.clock() + math.max(0.05, (Engine.Config.AutoGreen.ShotDelayMs or 265) / 1000)
+pcall(function()
+VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+end)
+return true
+end
+table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
+local cfg = Engine.Config.Bots
+if not cfg.GauntletEnabled then
+BotState.PendingShotAt = 0
+BotState.LastCourt = nil
+return
+end
+local courtAttr = LocalPlayer:GetAttribute("Court")
+if courtAttr == nil then
+BotState.PendingShotAt = 0
+BotState.LastCourt = nil
+return
+end
+local botChar, botRoot = FindGauntletBot()
+if not botChar then
+BotState.PendingShotAt = 0
+return
+end
+local now = os.clock()
+local char = LocalPlayer.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+if not root then return end
+if BotState.LastCourt ~= courtAttr then
+BotState.LastCourt = courtAttr
+BotState.NextAttempt = now + 0.3
+BotState.PendingShotAt = 0
+end
+local hasBall = IsBallInHand()
+if hasBall then
+if cfg.AutoShoot and now >= BotState.NextAttempt and not AutoGreenState.ShotActive and not AutoGreenState.SuppressActive then
+local goal, floor, threeDist = GetGauntletGeometry()
+if goal and floor then
+if BotState.PendingShotAt == 0 then
+local desiredDist = cfg.OnlyThrees and threeDist or math.clamp(cfg.ShotDistance, 14, 32)
+local spot = ChooseGauntletShotSpot(goal.Position, floor, botRoot, desiredDist, cfg.OnlyThrees and threeDist or 0)
+if spot then
+root.CFrame = CFrame.lookAt(spot, Vector3.new(goal.Position.X, spot.Y, goal.Position.Z))
+BotState.PendingShotAt = now + 0.04
+end
+elseif now >= BotState.PendingShotAt then
+BotState.PendingShotAt = 0
+if IsBallInHand() then
+if StartGauntletShot() then
+BotState.NextAttempt = now + math.max(0.25, cfg.PickupDelay) + 0.85
+end
+end
+end
+end
+end
+else
+BotState.PendingShotAt = 0
+end
+end))
 local function Notify(title, message, duration, nType)
 duration = duration or 3
 local accentCol = Engine.Config.UI.Accent
@@ -1801,6 +1977,13 @@ PulseInterval = Engine.Config.Post.PulseInterval,
 Key = Engine.Config.Post.Key and Engine.Config.Post.Key.Name or "Q",
 Mode = "Toggle",
 },
+Bots = {
+GauntletEnabled = Engine.Config.Bots.GauntletEnabled,
+AutoShoot = Engine.Config.Bots.AutoShoot,
+OnlyThrees = Engine.Config.Bots.OnlyThrees,
+ShotDistance = Engine.Config.Bots.ShotDistance,
+PickupDelay = Engine.Config.Bots.PickupDelay,
+},
 StealReach = {
 Enabled = Engine.Config.StealReach.Enabled,
 Key = Engine.Config.StealReach.Key and Engine.Config.StealReach.Key.Name or "R",
@@ -2008,6 +2191,28 @@ if data.Post.Key and Enum.KeyCode[data.Post.Key] then
 local key = Enum.KeyCode[data.Post.Key]
 Engine.Config.Post.Key = key
 if UI_Controls.Post_KeyPicker then UI_Controls.Post_KeyPicker:Set(key, true) end
+end
+end
+if data.Bots then
+if data.Bots.GauntletEnabled ~= nil then
+Engine.Config.Bots.GauntletEnabled = data.Bots.GauntletEnabled
+if UI_Controls.Bots_GauntletToggle then UI_Controls.Bots_GauntletToggle:Set(data.Bots.GauntletEnabled, true) end
+end
+if data.Bots.AutoShoot ~= nil then
+Engine.Config.Bots.AutoShoot = data.Bots.AutoShoot
+if UI_Controls.Bots_AutoShootToggle then UI_Controls.Bots_AutoShootToggle:Set(data.Bots.AutoShoot, true) end
+end
+if data.Bots.OnlyThrees ~= nil then
+Engine.Config.Bots.OnlyThrees = data.Bots.OnlyThrees
+if UI_Controls.Bots_ThreeToggle then UI_Controls.Bots_ThreeToggle:Set(data.Bots.OnlyThrees, true) end
+end
+if data.Bots.ShotDistance ~= nil then
+Engine.Config.Bots.ShotDistance = data.Bots.ShotDistance
+if UI_Controls.Bots_DistSlider then UI_Controls.Bots_DistSlider:Set(data.Bots.ShotDistance, true) end
+end
+if data.Bots.PickupDelay ~= nil then
+Engine.Config.Bots.PickupDelay = data.Bots.PickupDelay
+if UI_Controls.Bots_DelaySlider then UI_Controls.Bots_DelaySlider:Set(data.Bots.PickupDelay, true) end
 end
 end
 if data.StealReach then
@@ -2345,6 +2550,7 @@ local TAB_BALL = Hub:CreateTab("Ball Mods", "B")
 local TAB_GUARD = Hub:CreateTab("Defense", "D")
 local TAB_RAGE = Hub:CreateTab("Rage Steal", "S")
 local TAB_POST = Hub:CreateTab("Post", "P")
+local TAB_BOTS = Hub:CreateTab("Bots", "A")
 local TAB_REACH = Hub:CreateTab("Steal Reach", "R")
 local TAB_MOVE = Hub:CreateTab("Movement", "M")
 local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "L")
@@ -2486,6 +2692,23 @@ UI_Controls.Post_PulseSlider = TAB_POST:AddSlider(postCard, "Shove Re-Contact In
 Engine.Config.Post.PulseInterval = v
 end)
 TAB_POST:AddTip(postCard, "Bypasses the Level 40 Post lock, stays posting with the ball, locks onto nearby opponents, auto-dashes into shove range and re-contacts to shove repeatedly.", false)
+local botsCard = TAB_BOTS:AddCard("Gauntlet Bot (Blatant Grind)")
+UI_Controls.Bots_GauntletToggle = AddToggle(TAB_BOTS, botsCard, "Enable Gauntlet Bot", Engine.Config.Bots.GauntletEnabled, function(v)
+Engine.Config.Bots.GauntletEnabled = v
+end)
+UI_Controls.Bots_AutoShootToggle = AddToggle(TAB_BOTS, botsCard, "Auto Shoot When Ball In Hand", Engine.Config.Bots.AutoShoot, function(v)
+Engine.Config.Bots.AutoShoot = v
+end)
+UI_Controls.Bots_ThreeToggle = AddToggle(TAB_BOTS, botsCard, "Only 3 Points (Shoot From 3PT Line)", Engine.Config.Bots.OnlyThrees, function(v)
+Engine.Config.Bots.OnlyThrees = v
+end)
+UI_Controls.Bots_DistSlider = TAB_BOTS:AddSlider(botsCard, "Shooting Spot Distance From Hoop", 14, 32, Engine.Config.Bots.ShotDistance, 0, " studs", function(v)
+Engine.Config.Bots.ShotDistance = v
+end)
+UI_Controls.Bots_DelaySlider = TAB_BOTS:AddSlider(botsCard, "Shot Delay After Getting Ball", 0.0, 1.0, Engine.Config.Bots.PickupDelay, 2, "s", function(v)
+Engine.Config.Bots.PickupDelay = v
+end)
+TAB_BOTS:AddTip(botsCard, "Auto-detects Gauntlet (CPU bot). When you have the ball it teleports to the open spot farthest from the bot and auto-shoots. Turn on 'Only 3 Points' to always shoot from just behind the 3PT line.", false)
 local reachCard = TAB_REACH:AddCard("Active Touch Stream Steal Reach")
 UI_Controls.Reach_Toggle = AddToggle(TAB_REACH, reachCard, "Enable High-Efficiency Steal Reach", Engine.Config.StealReach.Enabled, function(v)
 Engine.Config.StealReach.Enabled = v
