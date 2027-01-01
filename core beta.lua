@@ -206,7 +206,6 @@ Active = false,
 Bots = {
 GauntletEnabled = false,
 AutoShoot = true,
-OnlyThrees = false,
 ShotDistance = 24.0,
 PickupDelay = 0.15,
 },
@@ -1089,7 +1088,7 @@ NextAttempt = 0,
 PendingShotAt = 0,
 LastCourt = nil,
 }
-local GauntletGeom = { Court = nil, Goal = nil, Floor = nil, ThreeDist = 21.5 }
+local GauntletGeom = { Court = nil, Goal = nil, Floor = nil }
 local function FindGauntletBot()
 for _, m in ipairs(Workspace:GetChildren()) do
 if m:IsA("Model") and string.match(m.Name, "^CPU_%d+$") then
@@ -1130,26 +1129,13 @@ end
 end
 end
 if not (goalPart and floorPart) then return nil end
-local maxTwoRadius = 0
-local twoPt = court:FindFirstChild("2PT")
-if twoPt then
-for _, d in ipairs(twoPt:GetDescendants()) do
-if d:IsA("BasePart") then
-local dx = d.Position.X - goalPart.Position.X
-local dz = d.Position.Z - goalPart.Position.Z
-local r = math.sqrt(dx * dx + dz * dz)
-if r > maxTwoRadius then maxTwoRadius = r end
-end
-end
-end
 GauntletGeom.Court = court
 GauntletGeom.Goal = goalPart
 GauntletGeom.Floor = floorPart
-GauntletGeom.ThreeDist = maxTwoRadius > 5 and (maxTwoRadius + 3.0) or 21.5
 end
-return GauntletGeom.Goal, GauntletGeom.Floor, GauntletGeom.ThreeDist
+return GauntletGeom.Goal, GauntletGeom.Floor
 end
-local function ChooseGauntletShotSpot(goalPos, floorPart, botRoot, desiredDist, minRadius)
+local function ChooseGauntletShotSpot(goalPos, floorPart, botRoot, desiredDist)
 local minX = floorPart.Position.X - floorPart.Size.X * 0.5 + 6
 local maxX = floorPart.Position.X + floorPart.Size.X * 0.5 - 6
 local minZ = floorPart.Position.Z - floorPart.Size.Z * 0.5 + 6
@@ -1157,10 +1143,8 @@ local maxZ = floorPart.Position.Z + floorPart.Size.Z * 0.5 - 6
 local rootY = floorPart.Position.Y + floorPart.Size.Y * 0.5 + 2.5
 local bestSpot, bestScore = nil, -math.huge
 local botPos = botRoot and botRoot.Position or Vector3.zero
-local radii = {desiredDist, desiredDist + 3, desiredDist - 3}
-if minRadius and minRadius > 0 then radii = {desiredDist} end
-for _, radius in ipairs(radii) do
-if radius >= 10 and radius >= (minRadius or 0) then
+for _, radius in ipairs({desiredDist, desiredDist + 3, desiredDist - 3}) do
+if radius >= 10 then
 for angleDeg = 0, 345, 15 do
 local a = math.rad(angleDeg)
 local x = goalPos.X + math.cos(a) * radius
@@ -1230,11 +1214,11 @@ end
 local hasBall = IsBallInHand()
 if hasBall then
 if cfg.AutoShoot and now >= BotState.NextAttempt and not AutoGreenState.ShotActive and not AutoGreenState.SuppressActive then
-local goal, floor, threeDist = GetGauntletGeometry()
+local goal, floor = GetGauntletGeometry()
 if goal and floor then
 if BotState.PendingShotAt == 0 then
-local desiredDist = cfg.OnlyThrees and threeDist or math.clamp(cfg.ShotDistance, 14, 32)
-local spot = ChooseGauntletShotSpot(goal.Position, floor, botRoot, desiredDist, cfg.OnlyThrees and threeDist or 0)
+local desiredDist = math.clamp(cfg.ShotDistance, 10, 45)
+local spot = ChooseGauntletShotSpot(goal.Position, floor, botRoot, desiredDist)
 if spot then
 root.CFrame = CFrame.lookAt(spot, Vector3.new(goal.Position.X, spot.Y, goal.Position.Z))
 BotState.PendingShotAt = now + 0.04
@@ -1980,7 +1964,6 @@ Mode = "Toggle",
 Bots = {
 GauntletEnabled = Engine.Config.Bots.GauntletEnabled,
 AutoShoot = Engine.Config.Bots.AutoShoot,
-OnlyThrees = Engine.Config.Bots.OnlyThrees,
 ShotDistance = Engine.Config.Bots.ShotDistance,
 PickupDelay = Engine.Config.Bots.PickupDelay,
 },
@@ -2201,10 +2184,6 @@ end
 if data.Bots.AutoShoot ~= nil then
 Engine.Config.Bots.AutoShoot = data.Bots.AutoShoot
 if UI_Controls.Bots_AutoShootToggle then UI_Controls.Bots_AutoShootToggle:Set(data.Bots.AutoShoot, true) end
-end
-if data.Bots.OnlyThrees ~= nil then
-Engine.Config.Bots.OnlyThrees = data.Bots.OnlyThrees
-if UI_Controls.Bots_ThreeToggle then UI_Controls.Bots_ThreeToggle:Set(data.Bots.OnlyThrees, true) end
 end
 if data.Bots.ShotDistance ~= nil then
 Engine.Config.Bots.ShotDistance = data.Bots.ShotDistance
@@ -2699,16 +2678,13 @@ end)
 UI_Controls.Bots_AutoShootToggle = AddToggle(TAB_BOTS, botsCard, "Auto Shoot When Ball In Hand", Engine.Config.Bots.AutoShoot, function(v)
 Engine.Config.Bots.AutoShoot = v
 end)
-UI_Controls.Bots_ThreeToggle = AddToggle(TAB_BOTS, botsCard, "Only 3 Points (Shoot From 3PT Line)", Engine.Config.Bots.OnlyThrees, function(v)
-Engine.Config.Bots.OnlyThrees = v
-end)
-UI_Controls.Bots_DistSlider = TAB_BOTS:AddSlider(botsCard, "Shooting Spot Distance From Hoop", 14, 32, Engine.Config.Bots.ShotDistance, 0, " studs", function(v)
+UI_Controls.Bots_DistSlider = TAB_BOTS:AddSlider(botsCard, "Shooting Spot Distance From Hoop", 10, 45, Engine.Config.Bots.ShotDistance, 0, " studs", function(v)
 Engine.Config.Bots.ShotDistance = v
 end)
 UI_Controls.Bots_DelaySlider = TAB_BOTS:AddSlider(botsCard, "Shot Delay After Getting Ball", 0.0, 1.0, Engine.Config.Bots.PickupDelay, 2, "s", function(v)
 Engine.Config.Bots.PickupDelay = v
 end)
-TAB_BOTS:AddTip(botsCard, "Auto-detects Gauntlet (CPU bot). When you have the ball it teleports to the open spot farthest from the bot and auto-shoots. Turn on 'Only 3 Points' to always shoot from just behind the 3PT line.", false)
+TAB_BOTS:AddTip(botsCard, "Auto-detects Gauntlet (CPU bot). When you have the ball it teleports to the open spot farthest from the bot at your chosen distance and auto-shoots.", false)
 local reachCard = TAB_REACH:AddCard("Active Touch Stream Steal Reach")
 UI_Controls.Reach_Toggle = AddToggle(TAB_REACH, reachCard, "Enable High-Efficiency Steal Reach", Engine.Config.StealReach.Enabled, function(v)
 Engine.Config.StealReach.Enabled = v
