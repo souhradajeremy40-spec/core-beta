@@ -190,12 +190,16 @@ Enabled = false,
 Key = Enum.KeyCode.T,
 OffsetDistance = 2.0,
 },
-PostAimbot = {
-Enabled = false,
-Key = Enum.KeyCode.P,
+Post = {
+Enabled = true,
+AutoShove = true,
+AutoFace = true,
+AutoRange = 8.0,
+FastShove = true,
+ShoveBoxSize = 6.0,
+Key = Enum.KeyCode.G,
 Mode = "Hold",
 Active = false,
-ActivationDistance = 12,
 },
 StealReach = {
 Enabled = false,
@@ -956,6 +960,135 @@ ExecuteShotRelease()
 end
 end
 end))
+local PostState = {
+ServerActive = false,
+ServerHand = nil,
+Box = nil,
+BoxChar = nil,
+}
+local function GetPostingRemote()
+local packages = ReplicatedStorage:FindFirstChild("Packages")
+local knit = packages and packages:FindFirstChild("Knit")
+local services = knit and knit:FindFirstChild("Services")
+local control = services and services:FindFirstChild("ControlService")
+local re = control and control:FindFirstChild("RE")
+return re and re:FindFirstChild("Posting") or nil
+end
+local function GetPostHand()
+local hand = DetectBallHand(LocalPlayer.Character)
+return hand == "left" and "Left" or "Right"
+end
+local function DestroyShoveBox()
+if PostState.Box then
+pcall(function() PostState.Box:Destroy() end)
+end
+PostState.Box = nil
+PostState.BoxChar = nil
+end
+local function UpdateShoveBox()
+local char = LocalPlayer.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+local enabled = Engine.Config.Post.Enabled and Engine.Config.Post.FastShove
+if not (enabled and root) then
+DestroyShoveBox()
+return
+end
+if PostState.BoxChar ~= char or not PostState.Box or not PostState.Box.Parent then
+DestroyShoveBox()
+local box = Instance.new("Part")
+box.Name = "CoreShoveBox"
+box.Shape = Enum.PartType.Block
+box.Size = Vector3.new(6, 6, 6)
+box.Transparency = 1
+box.CanCollide = false
+box.CanTouch = true
+box.CanQuery = false
+box.CastShadow = false
+box.Massless = true
+box.Anchored = false
+box.CFrame = root.CFrame
+box.Parent = char
+local weld = Instance.new("WeldConstraint")
+weld.Part0 = box
+weld.Part1 = root
+weld.Parent = box
+PostState.Box = box
+PostState.BoxChar = char
+end
+pcall(function()
+local size = math.clamp(Engine.Config.Post.ShoveBoxSize, 2, 12)
+PostState.Box.Size = Vector3.new(size, size, size)
+end)
+end
+local function FindShoveTarget()
+local char = LocalPlayer.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+if not root then return nil end
+local best, bestDist = nil, Engine.Config.Post.AutoRange
+for _, plr in ipairs(Players:GetPlayers()) do
+if plr ~= LocalPlayer and plr.Character then
+local oRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+local oHum = plr.Character:FindFirstChildOfClass("Humanoid")
+if oRoot and oHum and oHum.Health > 0 and IsOnDifferentTeam(plr.Character) then
+local d = (oRoot.Position - root.Position).Magnitude
+if d <= bestDist then
+best = plr.Character
+bestDist = d
+end
+end
+end
+end
+return best
+end
+local function FlushPosting(force)
+local remote = GetPostingRemote()
+if not remote then return end
+local char = LocalPlayer.Character
+local hasBall = char and IsBallInHand()
+local desired = Engine.Config.Post.Enabled and hasBall and (Engine.Config.Post.Active or (Engine.Config.Post.AutoShove and FindShoveTarget() ~= nil))
+local hand = GetPostHand()
+if desired then
+if force or not PostState.ServerActive or PostState.ServerHand ~= hand then
+PostState.ServerActive = true
+PostState.ServerHand = hand
+pcall(function() remote:FireServer(true, hand) end)
+end
+elseif PostState.ServerActive then
+local oldHand = PostState.ServerHand or hand
+PostState.ServerActive = false
+PostState.ServerHand = nil
+pcall(function() remote:FireServer(false, oldHand) end)
+end
+end
+table.insert(Engine.Connections, RunService.RenderStepped:Connect(function()
+UpdateShoveBox()
+FlushPosting(false)
+if PostState.ServerActive and Engine.Config.Post.AutoFace then
+local char = LocalPlayer.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+local target = FindShoveTarget()
+local tRoot = target and target:FindFirstChild("HumanoidRootPart")
+if root and tRoot then
+local pos = root.Position
+local dir = tRoot.Position - pos
+dir = Vector3.new(dir.X, 0, dir.Z)
+if dir.Magnitude > 0.1 then
+local faceTarget = CFrame.lookAt(pos, pos + dir.Unit)
+local angle = (GetPostHand() == "Left") and 90 or -90
+root.CFrame = faceTarget * CFrame.Angles(0, math.rad(angle), 0)
+end
+end
+end
+end))
+table.insert(Engine.Connections, LocalPlayer.CharacterRemoving:Connect(function()
+if PostState.ServerActive then
+local remote = GetPostingRemote()
+if remote then pcall(function() remote:FireServer(false, PostState.ServerHand or "Right") end) end
+end
+PostState.ServerActive = false
+PostState.ServerHand = nil
+DestroyShoveBox()
+end))
 local function Notify(title, message, duration, nType)
 duration = duration or 3
 local accentCol = Engine.Config.UI.Accent
@@ -1149,7 +1282,6 @@ local LastJumpBlockTime = 0
 local IsCurrentlyContesting = false
 local MovementState = { LastTick = 0 }
 local DTCState = { LastTick = 0, StepToggle = false }
-local PostState = { LastTick = 0 }
 local MoveRayParams = RaycastParams.new()
 MoveRayParams.FilterType = Enum.RaycastFilterType.Exclude
 local function UpdateMovementRayFilter(char)
@@ -1391,33 +1523,6 @@ VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
 end
 LastGuardOpponentPos = nil
 end
-if Engine.Config.PostAimbot.Enabled and Engine.Config.PostAimbot.Active and (now - PostState.LastTick >= 0.03) then
-PostState.LastTick = now
-local closestOpp, minDist = nil, Engine.Config.PostAimbot.ActivationDistance
-for _, plr in ipairs(Players:GetPlayers()) do
-if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-if IsOnDifferentTeam(plr.Character) then
-local eRoot = plr.Character.HumanoidRootPart
-local d = (eRoot.Position - root.Position).Magnitude
-if d < minDist then
-closestOpp = eRoot
-minDist = d
-end
-end
-end
-end
-if closestOpp then
-local dir = (closestOpp.Position - root.Position).Unit
-local faceTarget = CFrame.new(root.Position, root.Position + dir)
-if Engine.HasBall then
-local hand = DetectBallHand(char)
-local angle = (hand == "left") and 90 or -90
-root.CFrame = faceTarget * CFrame.Angles(0, math.rad(angle), 0)
-else
-root.CFrame = faceTarget
-end
-end
-end
 if Engine.Config.ReboundSteal.Enabled then
 local closestBall, closestDist = nil, math.huge
 for _, ball in ipairs(Engine.BallCache) do
@@ -1645,11 +1750,15 @@ Enabled = Engine.Config.ReboundSteal.Enabled,
 Key = Engine.Config.ReboundSteal.Key and Engine.Config.ReboundSteal.Key.Name or "T",
 OffsetDistance = Engine.Config.ReboundSteal.OffsetDistance,
 },
-PostAimbot = {
-Enabled = Engine.Config.PostAimbot.Enabled,
-Key = Engine.Config.PostAimbot.Key and Engine.Config.PostAimbot.Key.Name or "P",
-Mode = Engine.Config.PostAimbot.Mode,
-ActivationDistance = Engine.Config.PostAimbot.ActivationDistance,
+Post = {
+Enabled = Engine.Config.Post.Enabled,
+AutoShove = Engine.Config.Post.AutoShove,
+AutoFace = Engine.Config.Post.AutoFace,
+AutoRange = Engine.Config.Post.AutoRange,
+FastShove = Engine.Config.Post.FastShove,
+ShoveBoxSize = Engine.Config.Post.ShoveBoxSize,
+Key = Engine.Config.Post.Key and Engine.Config.Post.Key.Name or "G",
+Mode = Engine.Config.Post.Mode,
 },
 StealReach = {
 Enabled = Engine.Config.StealReach.Enabled,
@@ -1820,23 +1929,39 @@ Engine.Config.ReboundSteal.OffsetDistance = data.ReboundSteal.OffsetDistance
 if UI_Controls.Rebound_OffsetSlider then UI_Controls.Rebound_OffsetSlider:Set(data.ReboundSteal.OffsetDistance, true) end
 end
 end
-if data.PostAimbot then
-if data.PostAimbot.Enabled ~= nil then
-Engine.Config.PostAimbot.Enabled = data.PostAimbot.Enabled
-if UI_Controls.Post_Toggle then UI_Controls.Post_Toggle:Set(data.PostAimbot.Enabled, true) end
+if data.Post then
+if data.Post.Enabled ~= nil then
+Engine.Config.Post.Enabled = data.Post.Enabled
+if UI_Controls.Post_Toggle then UI_Controls.Post_Toggle:Set(data.Post.Enabled, true) end
 end
-if data.PostAimbot.Mode ~= nil then
-Engine.Config.PostAimbot.Mode = data.PostAimbot.Mode
-if UI_Controls.Post_ModeDropdown then UI_Controls.Post_ModeDropdown:Set(data.PostAimbot.Mode, true) end
+if data.Post.AutoShove ~= nil then
+Engine.Config.Post.AutoShove = data.Post.AutoShove
+if UI_Controls.Post_AutoToggle then UI_Controls.Post_AutoToggle:Set(data.Post.AutoShove, true) end
 end
-if data.PostAimbot.Key and Enum.KeyCode[data.PostAimbot.Key] then
-local key = Enum.KeyCode[data.PostAimbot.Key]
-Engine.Config.PostAimbot.Key = key
+if data.Post.AutoFace ~= nil then
+Engine.Config.Post.AutoFace = data.Post.AutoFace
+if UI_Controls.Post_FaceToggle then UI_Controls.Post_FaceToggle:Set(data.Post.AutoFace, true) end
+end
+if data.Post.AutoRange ~= nil then
+Engine.Config.Post.AutoRange = data.Post.AutoRange
+if UI_Controls.Post_RangeSlider then UI_Controls.Post_RangeSlider:Set(data.Post.AutoRange, true) end
+end
+if data.Post.FastShove ~= nil then
+Engine.Config.Post.FastShove = data.Post.FastShove
+if UI_Controls.Post_FastToggle then UI_Controls.Post_FastToggle:Set(data.Post.FastShove, true) end
+end
+if data.Post.ShoveBoxSize ~= nil then
+Engine.Config.Post.ShoveBoxSize = data.Post.ShoveBoxSize
+if UI_Controls.Post_BoxSlider then UI_Controls.Post_BoxSlider:Set(data.Post.ShoveBoxSize, true) end
+end
+if data.Post.Mode ~= nil then
+Engine.Config.Post.Mode = data.Post.Mode
+if UI_Controls.Post_ModeDropdown then UI_Controls.Post_ModeDropdown:Set(data.Post.Mode, true) end
+end
+if data.Post.Key and Enum.KeyCode[data.Post.Key] then
+local key = Enum.KeyCode[data.Post.Key]
+Engine.Config.Post.Key = key
 if UI_Controls.Post_KeyPicker then UI_Controls.Post_KeyPicker:Set(key, true) end
-end
-if data.PostAimbot.ActivationDistance ~= nil then
-Engine.Config.PostAimbot.ActivationDistance = data.PostAimbot.ActivationDistance
-if UI_Controls.Post_DistSlider then UI_Controls.Post_DistSlider:Set(data.PostAimbot.ActivationDistance, true) end
 end
 end
 if data.StealReach then
@@ -2066,6 +2191,15 @@ AutoGreenState.SuppressBallLeft = false
 AutoGreenState.SuppressDeadline = 0
 AutoGreenState.GameFired = false
 pcall(function()
+if PostState.ServerActive then
+local remote = GetPostingRemote()
+if remote then remote:FireServer(false, PostState.ServerHand or "Right") end
+end
+end)
+PostState.ServerActive = false
+PostState.ServerHand = nil
+DestroyShoveBox()
+pcall(function()
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
 VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.ButtonR1, false, game)
@@ -2121,7 +2255,7 @@ local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/souhr
 Library:DestroyAll()
 Hub = Library:CreateWindow({
 Title = "CORE BASKETBALL",
-Subtitle = "V1 â€¢ Alpha (Lockdown Defense Overhaul)",
+Subtitle = "V1 🔩 Alpha (Lockdown Defense Overhaul)",
 Size = UDim2.fromOffset(820, 540),
 ToggleKey = Enum.KeyCode.None,
 Theme = CoreThemeMap[Engine.ActiveThemeName] or "Neon Indigo",
@@ -2159,17 +2293,17 @@ end,
 RefreshKeybindHUD()
 return handle
 end
-local TAB_GREEN = Hub:CreateTab("Auto Green", "âš¡")
-local TAB_BALL = Hub:CreateTab("Ball Mods", "ðŸ€")
-local TAB_GUARD = Hub:CreateTab("Defense", "ðŸ›¡ï¸")
-local TAB_RAGE = Hub:CreateTab("Rage Steal", "ðŸ”¥")
-local TAB_POST = Hub:CreateTab("Post Aimbot", "ðŸŽ¯")
-local TAB_REACH = Hub:CreateTab("Steal Reach", "ðŸ¦¾")
-local TAB_MOVE = Hub:CreateTab("Movement", "ðŸƒ")
-local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "ðŸ”’")
-local TAB_PERF = Hub:CreateTab("FPS Booster", "ðŸš€")
-local TAB_CFG = Hub:CreateTab("Configs", "ðŸ’¾")
-local TAB_SET = Hub:CreateTab("Settings", "âš™")
+local TAB_GREEN = Hub:CreateTab("Auto Green", "🗑️")
+local TAB_BALL = Hub:CreateTab("Ball Mods", "🏀")
+local TAB_GUARD = Hub:CreateTab("Defense", "🧑‍🦽‍➡️")
+local TAB_RAGE = Hub:CreateTab("Rage Steal", "⛹️")
+local TAB_POST = Hub:CreateTab("Post", "🖕🏼")
+local TAB_REACH = Hub:CreateTab("Steal Reach", "👇🏿")
+local TAB_MOVE = Hub:CreateTab("Movement", "👌🏿")
+local TAB_LOCK = Hub:CreateTab("Shift-Lock & DTC", "💅🏿")
+local TAB_PERF = Hub:CreateTab("FPS Booster", "💪🏿")
+local TAB_CFG = Hub:CreateTab("Configs", "💻")
+local TAB_SET = Hub:CreateTab("Settings", "⚙️")
 local greenCard = TAB_GREEN:AddCard("Auto-Green (Keyboard & Gamepad RT / X / A)")
 UI_Controls.AutoGreen_Toggle = AddToggle(TAB_GREEN, greenCard, "Auto Green Master Switch", Engine.Config.AutoGreen.Enabled, function(v)
 Engine.Config.AutoGreen.Enabled = v
@@ -2275,20 +2409,34 @@ end)
 UI_Controls.Rebound_OffsetSlider = TAB_RAGE:AddSlider(rageCard, "Teleport LookVector Offset", 0.0, 6.0, Engine.Config.ReboundSteal.OffsetDistance, 1, " studs", function(v)
 Engine.Config.ReboundSteal.OffsetDistance = v
 end)
-local postCard = TAB_POST:AddCard("Hand-Aware Post Up Matrix")
-UI_Controls.Post_Toggle = AddToggle(TAB_POST, postCard, "Enable Post Aimbot", Engine.Config.PostAimbot.Enabled, function(v)
-Engine.Config.PostAimbot.Enabled = v
+local postCard = TAB_POST:AddCard("Post / Shove (Level 40 Unlock Bypass)")
+UI_Controls.Post_Toggle = AddToggle(TAB_POST, postCard, "Enable Post / Shove (Unlocks Post Now)", Engine.Config.Post.Enabled, function(v)
+Engine.Config.Post.Enabled = v
 end)
-UI_Controls.Post_ModeDropdown = TAB_POST:AddDropdown(postCard, "Post Activation Mode", {"Hold", "Toggle"}, Engine.Config.PostAimbot.Mode, function(mode)
-Engine.Config.PostAimbot.Mode = mode
+UI_Controls.Post_KeyPicker = AddKeybind(TAB_POST, postCard, "Manual Post / Shove Key", Engine.Config.Post.Key, function() return Engine.Config.Post.Mode end, function(key, active)
+Engine.Config.Post.Key = key
+Engine.Config.Post.Active = active
 end)
-UI_Controls.Post_KeyPicker = AddKeybind(TAB_POST, postCard, "Post Aimbot Key", Engine.Config.PostAimbot.Key, function() return Engine.Config.PostAimbot.Mode end, function(key, active)
-Engine.Config.PostAimbot.Key = key
-Engine.Config.PostAimbot.Active = active
+UI_Controls.Post_ModeDropdown = TAB_POST:AddDropdown(postCard, "Post Key Mode", {"Hold", "Toggle"}, Engine.Config.Post.Mode, function(mode)
+Engine.Config.Post.Mode = mode
 end)
-UI_Controls.Post_DistSlider = TAB_POST:AddSlider(postCard, "Post Activation Distance", 5, 25, Engine.Config.PostAimbot.ActivationDistance, 0, " studs", function(v)
-Engine.Config.PostAimbot.ActivationDistance = v
+UI_Controls.Post_AutoToggle = AddToggle(TAB_POST, postCard, "Auto-Shove (Auto Post Near Opponents)", Engine.Config.Post.AutoShove, function(v)
+Engine.Config.Post.AutoShove = v
 end)
+UI_Controls.Post_FaceToggle = AddToggle(TAB_POST, postCard, "Auto-Face Opponent (Shove Assist)", Engine.Config.Post.AutoFace, function(v)
+Engine.Config.Post.AutoFace = v
+end)
+UI_Controls.Post_RangeSlider = TAB_POST:AddSlider(postCard, "Auto-Shove Range", 3, 15, Engine.Config.Post.AutoRange, 0, " studs", function(v)
+Engine.Config.Post.AutoRange = v
+end)
+UI_Controls.Post_FastToggle = AddToggle(TAB_POST, postCard, "Fast Shove (Bigger Shove Hitbox)", Engine.Config.Post.FastShove, function(v)
+Engine.Config.Post.FastShove = v
+if not v then DestroyShoveBox() end
+end)
+UI_Controls.Post_BoxSlider = TAB_POST:AddSlider(postCard, "Shove Hitbox Size (Bigger = Faster Shove)", 3, 12, Engine.Config.Post.ShoveBoxSize, 1, " studs", function(v)
+Engine.Config.Post.ShoveBoxSize = v
+end)
+TAB_POST:AddTip(postCard, "Bypasses the Level 40 Post ability lock, auto-triggers shove near opponents, and enlarges your shove hitbox so contact happens faster.", false)
 local reachCard = TAB_REACH:AddCard("Active Touch Stream Steal Reach")
 UI_Controls.Reach_Toggle = AddToggle(TAB_REACH, reachCard, "Enable High-Efficiency Steal Reach", Engine.Config.StealReach.Enabled, function(v)
 Engine.Config.StealReach.Enabled = v
